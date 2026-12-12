@@ -3,7 +3,7 @@
 ## How you tested
 
 - [ ] Unit tests (`cd tests && npm run unit`)
-- [ ] Relevant browser checks from the [test selection guide](https://github.com/ieasybooks/musicless/blob/main/docs/testing.md#choosing-checks); include the results and any failures.
+- [ ] Relevant browser checks from the [test selection guide](https://github.com/OWNER/safi/blob/main/docs/testing.md#choosing-checks); include the results and any failures.
 - [ ] Not tested, because:
 
 ## UI

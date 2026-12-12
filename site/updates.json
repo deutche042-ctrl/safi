@@ -1,0 +1,12 @@
+{
+  "addons": {
+    "safi@deutche042": {
+      "updates": [
+        {
+          "version": "0.1.0",
+          "update_link": "https://sb-1ofa1bccgxcp.vercel.run/downloads/safi-0.1.0-firefox.xpi"
+        }
+      ]
+    }
+  }
+}

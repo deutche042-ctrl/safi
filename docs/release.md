@@ -11,18 +11,13 @@ you built on a laptop if it differs.
 On Linux, before the tag:
 
 1. **Version.** `extension/manifest.json` `version` is what the stores see
-   (keep `MARKETING_VERSION` in `safari/Musicless.xcodeproj/project.pbxproj`
-   aligned with it; `package-safari.sh` checks that they match).
    Choose the next version before testing; stores reject a version they have
    already accepted. The tag will be `v` followed by that version.
 2. **Changelog and policy.** Move the changes for this version out of
    `Unreleased` into a dated changelog section. Leave released sections alone.
-   The website's privacy policy, `/en/privacy` and `/ar/privacy` (text in
-   `landing/pages.txt`, **Last updated** date in `landing/content.mjs`), is the
-   source of truth for the extension and the store listings.
-   When adding a platform, publish its website install instructions after the
-   corresponding public store listing offers that version. A merge to main
-   can deploy the website while the package is still in store review.
+   The privacy policy that ships inside the extension
+   (`extension/privacy.html`) is the source of truth, together with
+   `docs/privacy.md`. Update both in the same commit as the changelog.
 3. **Build.** `./setup.sh --dev`. It checks every download and the built
    model against the pinned SHA-256.
 4. **Unit tests.** `cd tests && npm run unit`.
@@ -48,15 +43,15 @@ On Linux, before the tag:
    music" under it. On a Short the button sits with the Short's own buttons.
    The recovery dialog offers Try again (or Reload page) and Play original sound;
    a copy-protected video offers only Play original sound.
-   The first run asks you to **Turn on Musicless** before it processes a video.
-7. **Package check.** `./scripts/package.sh` writes `dist/musicless-<version>.zip`
-   and `dist/musicless-<version>-firefox.zip`, the same files with Firefox's
-   manifest. Unzip the first and run `MUSICLESS_EXTENSION=<folder> QUICK=1 node local.mjs`, then
+   The first run asks you to **Turn on Safi** before it processes a video.
+7. **Package check.** `./scripts/package.sh` writes `dist/safi-<version>.zip`
+   and `dist/safi-<version>-firefox.zip`, the same files with Firefox's
+   manifest. Unzip the first and run `SAFI_EXTENSION=<folder> QUICK=1 node local.mjs`, then
    load that folder in a clean profile and play one video. Unzip the Firefox
    zip and run the same in Firefox (`FIREFOX=<path>`), and check it with
-   Mozilla's linter, `npx addons-linter@10.15.0 dist/musicless-<version>-firefox.zip`
+   Mozilla's linter, `npx addons-linter@10.15.0 dist/safi-<version>-firefox.zip`
    (no errors). Then in Firefox: open `about:debugging`, choose **This
-   Firefox**, **Load Temporary Add-on**, and the zip. Turn Musicless on and
+   Firefox**, **Load Temporary Add-on**, and the zip. Turn Safi on and
    play a video with speech over music, a seek and a speed change, in English
    and in Arabic. The release zip
    has no debug recorder and no audio-export path. Confirm the unzipped tree
@@ -64,14 +59,14 @@ On Linux, before the tag:
    local zip is only for the listen pass.
    Open **Privacy policy** from both the welcome page and the popup. It opens
    the website policy for the language on screen
-   (`https://musicless.ieasybooks.com/en/privacy` or `/ar/privacy`) in a new tab
-   and does not turn Musicless on. Check both languages and light/dark
+   (`https://example.invalid/en/privacy` or `/ar/privacy`) in a new tab
+   and does not turn Safi on. Check both languages and light/dark
    appearance. The link needs a network connection.
 
 On macOS and on Windows, with the same unzipped release, before you publish
 the store item:
 
-- Choose **Turn on Musicless**, reload an open YouTube tab, and play a
+- Choose **Turn on Safi**, reload an open YouTube tab, and play a
   public video with speech over music.
 - Seek, change speed, turn the player button off and on, and open the
   recovery dialog on a video it cannot process.
@@ -97,7 +92,7 @@ Do not force-push `main`. If the push is rejected, `main` is not on top of
 `origin/main`.
 
 The stores link to the English privacy policy at
-`https://musicless.ieasybooks.com/en/privacy`. The extension links to the
+`https://example.invalid/en/privacy`. The extension links to the
 English or Arabic policy based on the language it displays.
 
 ## 3. Tag
@@ -108,7 +103,7 @@ If the release contents change, rebuild and test that commit before tagging.
 
 ```sh
 version=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
-git tag -a "v$version" main -m "Musicless $version"
+git tag -a "v$version" main -m "Safi $version"
 git push origin "v$version"
 ```
 
@@ -127,7 +122,7 @@ Download the draft's two zips, `SHA256SUMS`, and attestation file into one folde
 
 ```sh
 sha256sum -c SHA256SUMS
-for zip in musicless-*.zip; do gh attestation verify "$zip" --repo ieasybooks/musicless; done
+for zip in safi-*.zip; do gh attestation verify "$zip" --repo OWNER/safi; done
 ```
 
 On macOS, `shasum -a 256 -c SHA256SUMS` checks the same file.
@@ -135,43 +130,29 @@ On macOS, `shasum -a 256 -c SHA256SUMS` checks the same file.
 Unzip the download and confirm it is the build you listened to: model and
 runtime present, English and Arabic catalogs present, no debug recorder.
 Publish the draft only after that. The attested zips are the files you upload
-below: `musicless-<version>.zip` to Chrome and Edge, and
-`musicless-<version>-firefox.zip` to Firefox.
+below: `safi-<version>.zip` to Chrome and Edge, and
+`safi-<version>-firefox.zip` to Firefox.
 
 ## 5. Chrome Web Store
 
-Musicless is published by ieasybooks. Open
-<https://chrome.google.com/webstore/devconsole/> with the ieasybooks
-developer account and update the existing Musicless item. Confirm that
+Safi is published by OWNER. Open
+<https://chrome.google.com/webstore/devconsole/> with the OWNER
+developer account and update the existing Safi item. Confirm that
 2-Step Verification is still on and the contact email is current.
 
 Upload the verified release zip. Use the listing, Arabic locale, privacy,
-and reviewer notes in [store-listing.md](store-listing.md) and
-[store-listing.ar.md](store-listing.ar.md). Any changed Arabic wording needs
+and reviewer notes you keep locally. Any changed Arabic wording needs
 a native speaker's review before submission.
 
 A GitHub Release does not update copies installed from the store. Each
 store must receive the verified zip for the new version.
 
-The images in `docs/store/` come from `tests/screenshots.mjs`. Install DejaVu Sans
-for the English and Arabic setup and settings captions. Remake the screenshots
-after any change to the button, the pages or the strings:
-
-```sh
-cd tests
-node screenshots.mjs            # Google Chrome; add CHROME=<path> for another browser
-```
-
-It installs the extension in a throwaway profile, opens live YouTube pages
-(NASA Goddard's public-domain "Tour of the Moon in 4K"), the first-run page
-and the popup, once in English and once in Arabic, and writes `en-1-…png` to
-`en-4-…png` and `ar-1-…png` to `ar-4-…png`. The icons, `store-icon-128.png`
-and the promo tile come from `node tools/icons.mjs` (from the repository
-root) after any change to the mark.
-A YouTube bot check or an ad can spoil a run; run it again. Portable browser
-copies need `MUSICLESS_NO_SANDBOX=1`. Upload the English screenshots with the
-English listing and the Arabic ones with the Arabic locale; the promo tile
-and `store-icon-128.png` are global.
+Store images are not part of this repository. Make them from the extension
+itself: its first-run page and popup in a throwaway profile, once in English
+and once in Arabic. The icons come from `node tools/brand.mjs` (from the
+repository root) after any change to the mark. Upload the English screenshots
+with the English listing and the Arabic ones with the Arabic locale; the
+listing icon is global.
 
 Submit for review and uncheck automatic publication. That holds the item for
 you to publish. The hold ends 30 days after approval, and a late publish
@@ -183,34 +164,33 @@ pending for more than three weeks, contact developer support. Use deferred
 publishing if the release must wait for a chosen launch time.
 
 When you publish, install from the store in a clean profile, choose **Turn
-on Musicless**, and play one video. Put the store URL in the README's install
+on Safi**, and play one video. Put the store URL in the README's install
 section, and in the repository homepage, only after the listing is live.
 
 ## 6. Firefox Add-ons
 
-Open <https://addons.mozilla.org/developers/> with the ieasybooks Mozilla
-account and upload the verified `musicless-<version>-firefox.zip` as a new
-version of Musicless. For the build with Android audio decoding, select Firefox
+Open <https://addons.mozilla.org/developers/> with the OWNER Mozilla
+account and upload the verified `safi-<version>-firefox.zip` as a new
+version of Safi. For the build with Android audio decoding, select Firefox
 for desktop and Android. Verify a signed-out install on both after approval.
-Its add-on ID, `musicless@ieasybooks` in the Firefox manifest,
+Its add-on ID, `safi@OWNER` in the Firefox manifest,
 can never change.
 
 Mozilla asks for the source of generated files, and `content.bundle.js` is
-built. Upload the tag's source, `git archive --format=zip -o musicless-<version>-source.zip v<version>`,
+built. Upload the tag's source, `git archive --format=zip -o safi-<version>-source.zip v<version>`,
 and give this build note: "Run ./setup.sh (Node.js 24 with npm, curl, tar, Python 3), then
-./scripts/package.sh; it writes dist/musicless-<version>-firefox.zip. The model
+./scripts/package.sh; it writes dist/safi-<version>-firefox.zip. The model
 and ONNX Runtime files are downloaded and checked against the SHA-256 values in
 tools/dependencies.json." Use the same name, summary, detailed description,
-English screenshots, homepage, support link and privacy policy as for Chrome
-([store listing](store-listing.md)); its privacy practices and reviewer notes
-are written for Chrome's dashboard. The listing is in English only: Mozilla
+English screenshots, homepage, support link and privacy policy as for Chrome;
+its privacy practices and reviewer notes are written for Chrome's dashboard. The listing is in English only: Mozilla
 offers no Arabic listing text. Listed versions go public when Mozilla approves
 them, sometimes within minutes.
 
 The first time only:
 
 - Choose **Submit a New Add-on**, **On this site**, instead of a new version.
-- On **Edit Product Page**, upload `docs/store/store-icon-128.png` as the
+- On **Edit Product Page**, upload `extension/icons/icon-128.png` as the
   listing's icon (Mozilla does not take it from the zip), and enter the Chrome
   listing's contact email as the support email: the privacy policy sends
   privacy questions to the email on the store listing.
@@ -221,52 +201,15 @@ The first time only:
 Upload the Chrome zip, with the same listing text, to the Edge Add-ons
 dashboard.
 
-## 8. Apple App Store (Safari for Mac, iPhone, and iPad)
-
-The Safari Web Extension is packaged as a universal macOS + iOS + iPadOS app
-in `safari/` (`com.ieasybooks.musicless`). The model and ONNX Runtime Web
-binaries are never committed to git; stage them before archiving in Xcode:
-
-```sh
-./setup.sh                    # requires Python 3.12+ on macOS
-./scripts/package-safari.sh   # writes dist/safari-extension/ with Safari's manifest
-```
-
-If you also run `./scripts/package.sh` on the same checkout, re-run
-`./scripts/package-safari.sh` afterward (rebuilding `content.bundle.js` updates
-its timestamp and triggers the Xcode stale-stage check). To confirm provenance
-against the attested GitHub Release zip, unzip `musicless-<version>.zip` and
-run `diff -rq <unzipped> dist/safari-extension` — only `manifest.json` and
-`safari-silence.js` should differ.
-
-Keep `MARKETING_VERSION` in `safari/Musicless.xcodeproj/project.pbxproj`
-aligned with `extension/manifest.json` (`package-safari.sh` verifies this), and
-increment `CURRENT_PROJECT_VERSION` for each App Store Connect upload. Run
-**Product → Clean Build Folder** before archiving iOS if extension files were
-deleted or renamed (iOS `.appex` bundles share their root with the executable
-and `Info.plist`, so incremental copies do not `--delete`).
-
-1. Open `safari/Musicless.xcodeproj` in Xcode on macOS.
-2. Archive **Musicless (macOS)** (`Any Mac`) and **Musicless (iOS)** (`Any iOS Device`),
-   then choose **Distribute App → App Store Connect** to upload both builds.
-3. Verify the uploaded build through **TestFlight** on Mac, iPhone, and iPad
-   (enable the extension in Safari Settings, allow all three YouTube domains,
-   turn Musicless on, and check Watch, Short, Embed, Silent mode, fullscreen,
-   and multi-tab return).
-4. Fill in App Store Connect using [app-store-listing.md](app-store-listing.md)
-   (English + Arabic copy, **Data Not Collected** privacy label, screenshots,
-   and App Review Notes) and submit for review.
-5. Publish Safari install links on the website and README only after the App
-   Store listing is live.
-
-## 9. Repository settings
+## 8. Repository settings
 
 When setting up or reviewing the repository:
 
 1. **Description.** "Removes the background music from YouTube videos and keeps the voices. A browser extension; everything runs on your device."
 2. **Topics.** `browser-extension`, `chrome-extension`, `firefox-addon`, `chromium`, `webextension`, `youtube`, `privacy`, `onnx`, `webassembly`.
 3. **Homepage.** Empty until the Chrome Web Store listing is live, then that listing URL.
-4. **Social preview.** Upload [store/github-social-1280x640.png](store/github-social-1280x640.png), the supplied 1280×640 image with the logo, tagline, quieter product description and faint stave with a gap.
+4. **Social preview.** Generate one with `node tools/brand.mjs` and upload it
+   as the repository's social preview image.
 5. **License.** Confirm the About box says MIT.
 6. **Private vulnerability reporting.** Turn it on. [SECURITY.md](../SECURITY.md) points at that form.
 7. **Dependabot.** Turn on alerts and security updates. `.github/dependabot.yml` covers Actions version updates only.

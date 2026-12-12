@@ -1,5 +1,5 @@
 // Shared browser-test helpers: install the extension into a fresh browser
-// profile, read Musicless's state, record what actually played, and analyze it.
+// profile, read Safi's state, record what actually played, and analyze it.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -21,16 +21,16 @@ export const FIREFOX = process.env.FIREFOX || null;
 const FIREFOX_UUID = "6d1c6f9e-1b2a-4c3d-9e8f-0a1b2c3d4e5f";
 
 const TESTS = fileURLToPath(new URL(".", import.meta.url));
-export const WORK = process.env.MUSICLESS_TEST_DIR ?? join(TESTS, ".work");
-// MUSICLESS_EXTENSION tests another copy, e.g. an unzipped release package.
-const EXTENSION = process.env.MUSICLESS_EXTENSION ?? fileURLToPath(new URL("../extension/", import.meta.url));
+export const WORK = process.env.SAFI_TEST_DIR ?? join(TESTS, ".work");
+// SAFI_EXTENSION tests another copy, e.g. an unzipped release package.
+const EXTENSION = process.env.SAFI_EXTENSION ?? fileURLToPath(new URL("../extension/", import.meta.url));
 const ANALYZE = join(TESTS, "analyze.py");
-export const PYTHON = process.env.MUSICLESS_PYTHON ?? join(TESTS, ".venv", "bin", "python");
-const NS = "musicless";
+export const PYTHON = process.env.SAFI_PYTHON ?? join(TESTS, ".venv", "bin", "python");
+const NS = "safi";
 mkdirSync(WORK, { recursive: true });
 
 // The shipped manifest only matches YouTube; tests also allow the local server.
-// The test copy also turns on Musicless's diagnostics (state and recordings, which
+// The test copy also turns on Safi's diagnostics (state and recordings, which
 // the release cannot do): its manifest is marked, main.js answers requests for
 // state and recordings, the recorder is bundled in, and the capture's state
 // is readable from the page. `diagnostics: false` leaves them out, as in the release.
@@ -41,7 +41,7 @@ function testExtension({ diagnostics = true } = {}) {
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
   if (diagnostics) {
     instrumentExtension(dir);
-    manifest.musicless_test = true;
+    manifest.safi_test = true;
     buildContent(dir);
   }
   if (diagnostics) manifest.web_accessible_resources[0].resources.push("recorder-tap.js");
@@ -57,8 +57,8 @@ function testExtension({ diagnostics = true } = {}) {
 export const extensionUrl = (extensionId, path) => `${FIREFOX ? "moz-extension" : "chrome-extension"}://${extensionId}/${path}`;
 
 // `autoplay: false` keeps the browser's real autoplay policy (sound needs a user gesture).
-// The user has turned Musicless on (`consented`) unless a test says otherwise.
-// `lang` is the browser's language, which picks Musicless's catalog.
+// The user has turned Safi on (`consented`) unless a test says otherwise.
+// `lang` is the browser's language, which picks Safi's catalog.
 export async function launch({ headless = true, autoStart = true, autoplay = true, consented = true, diagnostics = true, lang = "en-US" } = {}) {
   const profile = mkdtempSync(join(WORK, "profile-"));
   const browser = FIREFOX ? await launchFirefox({ headless, autoplay, lang, profile }) : await puppeteer.launch({
@@ -75,7 +75,7 @@ export async function launch({ headless = true, autoStart = true, autoplay = tru
       "--window-size=1280,900",
       `--lang=${lang}`,
       // Portable browser copies (and CI containers) cannot set up the sandbox.
-      ...(process.env.MUSICLESS_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
+      ...(process.env.SAFI_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
     ],
     defaultViewport: { width: 1280, height: 900 },
   });
@@ -100,12 +100,12 @@ export async function launch({ headless = true, autoStart = true, autoplay = tru
   return { browser, extensionId, extensionDir: extension };
 }
 
-// How far Musicless's sound may be from the video's own sound in the browser
+// How far Safi's sound may be from the video's own sound in the browser
 // (lag_ms in analyze.py), and how much that may vary over a recording
 // (lag_spread_ms). Firefox reports the video's position in steps of about
 // 11 ms and its own sound reaches Web Audio up to 30 ms off it, so its
 // readings wobble more: there, both limits are 45 ms, where sound ahead of
-// the picture starts to be noticed (ITU-R BT.1359). Musicless's own timing,
+// the picture starts to be noticed (ITU-R BT.1359). Safi's own timing,
 // read against the video's position (media_env_lag_ms), keeps 30 ms everywhere.
 export const LAG_LIMIT_MS = FIREFOX ? 45 : 30;
 export const LAG_SPREAD_LIMIT_MS = FIREFOX ? 45 : 40;
@@ -161,9 +161,9 @@ export async function gotoExtensionPage(page, extensionId, path) {
     await page.goto(url);
     return;
   }
-  await page.evaluate(() => { window.musiclessTestLeaving = true; }).catch(() => {});
+  await page.evaluate(() => { window.safiTestLeaving = true; }).catch(() => {});
   await page.goto(url, { timeout: 3000 }).catch(() => {});
-  await until(page, (url) => location.href === url && document.readyState === "complete" && !window.musiclessTestLeaving, url,
+  await until(page, (url) => location.href === url && document.readyState === "complete" && !window.safiTestLeaving, url,
     { timeout: 15000, label: `${path} to load` });
 }
 
@@ -320,7 +320,7 @@ export async function newPage(browser) {
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Ask the page's Musicless content script (diagnostics are on in the test copy) for something.
+// Ask the page's Safi content script (diagnostics are on in the test copy) for something.
 export function debugRequest(frame, type, extra = {}) {
   return frame.evaluate(({ NS, type, extra }) => new Promise((resolve) => {
     const id = Math.random().toString(36).slice(2);
@@ -345,12 +345,12 @@ export async function frameState(frame) {
   const state = await debugRequest(frame, "state");
   if (!state) return null;
   const button = await frame.evaluate(() => {
-    const el = [...document.querySelectorAll(".musicless-btn")].find((b) => b.style.display !== "none");
-    const panel = document.querySelector(".musicless-dialog:not([hidden])");
+    const el = [...document.querySelectorAll(".safi-btn")].find((b) => b.style.display !== "none");
+    const panel = document.querySelector(".safi-dialog:not([hidden])");
     return {
       label: el?.getAttribute("aria-label") ?? null,
       buttonState: el?.dataset.state ?? null,
-      panel: panel ? panel.querySelector(".musicless-dialog__message")?.textContent : null,
+      panel: panel ? panel.querySelector(".safi-dialog__message")?.textContent : null,
     };
   });
   return { ...state, ...button };
@@ -367,30 +367,30 @@ export async function waitFor(frame, predicate, { timeout = 60000, label = "cond
   throw new Error(`timed out waiting for ${label}; last state ${JSON.stringify(state)?.slice(0, 600)}`);
 }
 
-// A real click on the visible Musicless button. A covering site dialog is a
+// A real click on the visible Safi button. A covering site dialog is a
 // test failure: synthetic clicks cannot operate the trusted-only controls.
 export async function clickButton(frame) {
-  await frame.waitForSelector(".musicless-btn", { visible: true, timeout: 30000 });
+  await frame.waitForSelector(".safi-btn", { visible: true, timeout: 30000 });
   const button = await frame.evaluateHandle(() =>
-    [...document.querySelectorAll(".musicless-btn")].find((b) => b.style.display !== "none"));
-  const before = await button.evaluate((el) => el.dataset.musiclessStatus);
+    [...document.querySelectorAll(".safi-btn")].find((b) => b.style.display !== "none"));
+  const before = await button.evaluate((el) => el.dataset.safiStatus);
   await button.asElement().click();
   await sleep(800);
-  const after = await button.evaluate((el) => el.dataset.musiclessStatus);
+  const after = await button.evaluate((el) => el.dataset.safiStatus);
   if (after !== before) return null;
   const covered = await button.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return top === el || el.contains(top) ? null : `${top?.tagName?.toLowerCase()}.${[...(top?.classList ?? [])].join(".")}`;
   });
-  if (covered) throw new Error(`Musicless button covered by ${covered}`);
+  if (covered) throw new Error(`Safi button covered by ${covered}`);
 }
 
 // Choose an action in the recovery dialog by its data-action ("retry" or
 // "original"), with a real click: the dialog ignores synthetic ones.
 export async function chooseRecovery(frame, action) {
   const item = await frame.evaluateHandle((action) =>
-    document.querySelector(`.musicless-dialog:not([hidden]) .musicless-dialog__action[data-action="${action}"]`), action);
+    document.querySelector(`.safi-dialog:not([hidden]) .safi-dialog__action[data-action="${action}"]`), action);
   if (!item.asElement()) throw new Error(`no "${action}" action in the recovery dialog`);
   await item.asElement().click();
 }

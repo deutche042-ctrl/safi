@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. Musicless is a small extension. The useful contributions
+Thanks for looking. Safi is a small extension. The useful contributions
 are bug reports with a video URL, and small patches that keep the behavior
 in the README.
 
@@ -19,8 +19,8 @@ You need Node.js/npm, `curl`, `tar`, and `python3`. Browser tests also need `ffm
 and Google Chrome, Edge, Brave, another Chromium browser, or Firefox 153 or newer.
 
 ```sh
-git clone https://github.com/ieasybooks/musicless
-cd musicless
+git clone https://github.com/OWNER/safi
+cd safi
 ./setup.sh --dev
 ```
 
@@ -32,10 +32,10 @@ Load the `extension` folder at `chrome://extensions` with Developer mode
 on, then choose Load unpacked. Reload any YouTube tab that was already open.
 Firefox needs its own manifest: run `./scripts/package.sh`, open
 `about:debugging`, choose **This Firefox**, **Load Temporary Add-on**, and
-`dist/musicless-<version>-firefox.zip`.
+`dist/safi-<version>-firefox.zip`.
 
-The first time, choose **Turn on Musicless** on the welcome page. Until you
-do, Musicless does not remove music.
+The first time, choose **Turn on Safi** on the welcome page. Until you
+do, Safi does not remove music.
 
 ## Tests
 

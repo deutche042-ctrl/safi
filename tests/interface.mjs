@@ -3,7 +3,7 @@
 // Uses the local synthetic media for return-to-video; no live YouTube required.
 // Usage: MEDIA_SET=synth node interface.mjs [media dir]
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   bringToFront, closes, emulateMedia, extensionUrl, frameState, gotoExtensionPage, launch, newPage, Report, setSettings, sleep, until, waitFor,
@@ -43,7 +43,7 @@ async function fromVideo(check) {
     await page.goto(playerURL);
     await bringToFront(page);
     await page.waitForFunction(() => window.playerReady && document.querySelector("video").currentTime > 1);
-    welcome = await welcomeAfter(() => page.click(".musicless-btn"));
+    welcome = await welcomeAfter(() => page.click(".safi-btn"));
     await welcome.waitForSelector("#accept", { visible: true });
     return await check(page, welcome);
   } catch (error) {
@@ -142,7 +142,7 @@ try {
       await page.setContent(`<input id="draft" value="Unsaved draft"><iframe width="800" height="600" src="${playerURL}"></iframe>`);
       const frame = await (await page.$("iframe")).contentFrame();
       await frame.waitForFunction(() => window.playerReady && document.querySelector("video").currentTime > 1);
-      welcome = await welcomeAfter(() => frame.click(".musicless-btn"));
+      welcome = await welcomeAfter(() => frame.click(".safi-btn"));
       await welcome.waitForSelector("#accept", { visible: true });
       await welcome.click("#accept");
       await welcome.waitForSelector("#back", { visible: true });
@@ -207,8 +207,8 @@ try {
         host.append(video);
         document.body.replaceChildren(host);
       }, layout);
-      await page.waitForSelector("#test-host .musicless-sr-only"); // Musicless has attached to the video
-      assert.equal(await page.$(".musicless-btn"), null);
+      await page.waitForSelector("#test-host .safi-sr-only"); // Safi has attached to the video
+      assert.equal(await page.$(".safi-btn"), null);
       await page.evaluate(layout => {
         const host = document.querySelector("#test-host");
         host.className = "html5-video-player";
@@ -219,7 +219,7 @@ try {
         (layout === "watch" ? host : wrapper).append(controls);
         controls.id = "late-controls";
       }, layout);
-      const selector = (layout === "watch" ? ".ytp-right-controls" : "#right-controls") + " > .musicless-btn";
+      const selector = (layout === "watch" ? ".ytp-right-controls" : "#right-controls") + " > .safi-btn";
       const addRow = () => page.$eval("#late-controls", (controls, layout) => {
         const row = document.createElement("div");
         if (layout === "watch") row.className = "ytp-right-controls";
@@ -231,7 +231,7 @@ try {
       await page.waitForSelector(selector, { visible: true });
       await page.$eval("#late-controls", controls => controls.replaceChildren());
       await sleep(2200); // keep the HUD absent through a layout poll
-      assert.equal(await page.$(".musicless-btn"), null);
+      assert.equal(await page.$(".safi-btn"), null);
       await addRow();
       await page.waitForSelector(selector, { visible: true });
       const row = await page.$eval(selector, el => el.dataset.place);
@@ -253,8 +253,8 @@ try {
         const active = document.body.lastElementChild;
         active.innerHTML = '<div id="movie_player" class="html5-video-player"><video width="384" height="216"></video></div>';
       }, pagePath, player, controls);
-      await page.waitForSelector("#movie_player .musicless-sr-only");
-      assert.equal(await page.$(".musicless-btn"), null);
+      await page.waitForSelector("#movie_player .safi-sr-only");
+      assert.equal(await page.$(".safi-btn"), null);
       const addRow = () => page.$eval("#movie_player", (host, controls) => {
         host.insertAdjacentHTML("afterend", controls);
         const row = host.nextElementSibling.firstElementChild;
@@ -262,11 +262,11 @@ try {
         row.classList.add("active-row");
       }, controls);
       await addRow();
-      const note = '.active-row > .musicless-btn[data-place="top"]';
+      const note = '.active-row > .safi-btn[data-place="top"]';
       await page.waitForSelector(note, { visible: true });
       await page.$eval(".active-row", row => row.parentElement.remove());
       await sleep(2200);
-      assert.equal(await page.$(".musicless-btn"), null);
+      assert.equal(await page.$(".safi-btn"), null);
       await addRow();
       await page.waitForSelector(note, { visible: true });
       assert(await page.$eval(note, el => el === el.parentElement.firstElementChild));
@@ -280,15 +280,15 @@ try {
       document.body.innerHTML = '<div id="movie_player" class="html5-video-player"><video width="640" height="360"></video></div>';
       document.dispatchEvent(new Event("yt-navigate-finish"));
     });
-    await page.waitForSelector("#movie_player .musicless-sr-only"); // the extension has found the video
+    await page.waitForSelector("#movie_player .safi-sr-only"); // the extension has found the video
     // Let both URL detection and the entire navigation refresh burst finish.
     // An eight-second corner fallback would also fail this assertion.
-    await assert.rejects(page.waitForSelector("#movie_player .musicless-btn", { visible: true, timeout: 11000 }),
+    await assert.rejects(page.waitForSelector("#movie_player .safi-btn", { visible: true, timeout: 11000 }),
       { name: "TimeoutError" }, "the note appeared before the controls");
     await page.$eval("#movie_player", host => {
       host.insertAdjacentHTML("beforeend", '<div class="ytp-right-controls"><button class="ytp-subtitles-button">CC</button></div>');
     });
-    const note = '#movie_player .ytp-right-controls > .musicless-btn[data-place="ytp"]';
+    const note = '#movie_player .ytp-right-controls > .safi-btn[data-place="ytp"]';
     await page.waitForSelector(note, { visible: true, timeout: 6000 });
     assert(await page.$eval(note, el => el.nextElementSibling?.matches(".ytp-subtitles-button")));
     return { place: "ytp", beforeCaptions: true };
@@ -327,7 +327,7 @@ try {
       control.position(host);
       control.render();
     });
-    await page.click(".musicless-notice__disc");
+    await page.click(".safi-notice__disc");
     await page.click("#like");
     assert(await page.evaluate(() => window.ui.played && window.ui.liked));
   });
@@ -354,13 +354,13 @@ try {
       control.render();
     });
     const mounted = await page.evaluate(() => ({
-      dialogParent: document.querySelector(".musicless-dialog")?.parentElement === document.body,
-      scrimParent: document.querySelector(".musicless-scrim")?.parentElement === document.body,
-      floating: document.querySelector(".musicless-dialog")?.classList.contains("musicless-dialog--floating") &&
-        document.querySelector(".musicless-scrim")?.classList.contains("musicless-scrim--floating"),
+      dialogParent: document.querySelector(".safi-dialog")?.parentElement === document.body,
+      scrimParent: document.querySelector(".safi-scrim")?.parentElement === document.body,
+      floating: document.querySelector(".safi-dialog")?.classList.contains("safi-dialog--floating") &&
+        document.querySelector(".safi-scrim")?.classList.contains("safi-scrim--floating"),
     }));
     assert.deepEqual(mounted, { dialogParent: true, scrimParent: true, floating: true });
-    await page.click('.musicless-dialog__action[data-action="retry"]');
+    await page.click('.safi-dialog__action[data-action="retry"]');
     assert(await page.evaluate(() => window.ui.retried === true));
     // Scrolling the failed mobile player out of view hides its floating dialog and scrim.
     const hiddenOffscreen = await page.evaluate(() => {
@@ -368,8 +368,8 @@ try {
       container.style.marginTop = "2000px";
       window.ui.control.positionPanel();
       return {
-        dialog: document.querySelector(".musicless-dialog").style.visibility,
-        scrim: document.querySelector(".musicless-scrim").style.visibility,
+        dialog: document.querySelector(".safi-dialog").style.visibility,
+        scrim: document.querySelector(".safi-scrim").style.visibility,
       };
     });
     assert.deepEqual(hiddenOffscreen, { dialog: "hidden", scrim: "hidden" });
@@ -378,7 +378,7 @@ try {
       const container = document.querySelector("#player-container-id");
       container.style.marginTop = "0";
       window.ui.control.float();
-      return document.querySelector(".musicless-scrim");
+      return document.querySelector(".safi-scrim");
     });
     assert.equal(scrimAfterFloat, null);
   });
@@ -387,7 +387,7 @@ try {
     await playerUI(page);
     const state = await page.evaluate(() => {
       const frame = document.createElement("iframe");
-      frame.className = "musicless-engine";
+      frame.className = "safi-engine";
       document.body.append(frame);
       const rect = frame.getBoundingClientRect();
       return { size: [rect.width, rect.height], opacity: getComputedStyle(frame).opacity,
@@ -429,7 +429,7 @@ try {
       await videoPage.goto(playerURL);
       await videoPage.waitForFunction(() => window.playerReady === true);
       await waitFor(videoPage, s => s.status === "off", { label: "default off" });
-      await videoPage.click(".musicless-btn");
+      await videoPage.click(".safi-btn");
       await waitFor(videoPage, s => s.on, { label: "manual on" });
       await next();
       await waitFor(videoPage, s => s.status === "off", { label: "manual on resets" });
@@ -438,7 +438,7 @@ try {
       assert.equal((await frameState(videoPage)).status, "off");
       await next();
       await waitFor(videoPage, s => s.on, { label: "new default on" });
-      await videoPage.click(".musicless-btn");
+      await videoPage.click(".safi-btn");
       await waitFor(videoPage, s => s.status === "off", { label: "manual off" });
       await next();
       await waitFor(videoPage, s => s.on, { label: "manual off resets" });
@@ -460,7 +460,10 @@ try {
       const localized = await launch({ lang, consented: false, diagnostics: false });
       try {
         const popup = await localized.browser.newPage();
-        const privacyUrl = `https://musicless.ieasybooks.com/${lang === "ar" ? "ar" : "en"}/privacy`;
+        // The expected address comes from the catalog itself, so a rebrand changes it in one place.
+        // It is relative now (shipped inside the extension), so resolve it as the page would.
+        const catalog = JSON.parse(readFileSync(new URL(`../extension/_locales/${lang === "ar" ? "ar" : "en"}/messages.json`, import.meta.url), "utf8"));
+        const privacyUrl = new URL(catalog.link_privacy_url.message, extensionUrl(localized.extensionId, "")).href;
         await popup.setViewport({ width: 720, height: 600 });
         await gotoExtensionPage(popup, localized.extensionId, "welcome.html");
         await popup.waitForSelector("#setup:not(.off)");
@@ -474,7 +477,7 @@ try {
         await popup.waitForSelector("#accept", { visible: true });
         assert.equal(await popup.$eval("#privacy", link => link.href), privacyUrl);
         const expectedAccept = await popup.evaluate(() => chrome.i18n.getMessage("consent_accept"));
-        assert.equal(expectedAccept, lang === "ar" ? "تفعيل «بلا موسيقى»" : "Turn on Musicless");
+        assert.equal(expectedAccept, lang === "ar" ? "تفعيل «صافي»" : "Turn on Safi");
         assert.equal(await popup.$eval("#accept", el => el.textContent), expectedAccept);
         await popup.click("#accept");
         await popup.waitForSelector("#settings:not([hidden])");
@@ -518,7 +521,7 @@ try {
             await until(popup, ([scheme, lang]) => {
               const logo = document.querySelector(".popup-header img");
               return logo.complete && logo.currentSrc.endsWith(
-                `musicless-logo-${lang === "ar" ? "ar-" : ""}${scheme === "dark" ? "paper" : "ink"}.svg`);
+                `safi-logo-${lang === "ar" ? "ar-" : ""}${scheme === "dark" ? "paper" : "ink"}.svg`);
             }, [scheme, lang], { label: `the ${scheme} logo` });
             const header = await popup.evaluate(() => ({
               height: document.querySelector(".popup-header").getBoundingClientRect().height,
@@ -530,7 +533,7 @@ try {
             assert.equal(header.height, 50); assert(header.logoLoaded);
             // The Arabic logo is taller at the same scale: its letters reach further down.
             assert(Math.abs(header.logoHeight - (lang === "ar" ? 28.36 : 26)) < 0.02, `logo height ${header.logoHeight}`);
-            assert.equal(header.alt, lang === "ar" ? "بلا موسيقى" : "Musicless"); assert(!header.linked);
+            assert.equal(header.alt, lang === "ar" ? "صافي" : "Safi"); assert(!header.linked);
             await popup.screenshot({ path: join(WORK, `${lang}-popup-${on ? "on" : "off"}-${scheme}.png`) });
           }
         }
@@ -569,17 +572,20 @@ try {
           await emulateMedia(welcome, { "prefers-reduced-motion": reduce ? "reduce" : "no-preference" });
           await popup.evaluate(() => chrome.storage.sync.set({ consented: false }));
           await welcome.waitForSelector(".brand.intact");
-          assert.equal(await welcome.$eval(".whole-note", el => getComputedStyle(el).opacity), "1");
+          // Off: the voice bars rest dim (Safi's mark has no note to strike).
+          // The fade is a transition, so wait for it to settle before reading.
+          await welcome.waitForFunction(() => getComputedStyle(document.querySelector(".brand .b2")).opacity === "0.28", { timeout: 3000 });
           if (reduce) await popup.evaluate(() => chrome.storage.sync.set({ consented: true }));
           else await welcome.click("#accept");
           await welcome.waitForSelector("#done:not(.off)");
           const motion = await welcome.evaluate(() => ({ count: document.getAnimations().length,
-            topMoving: document.querySelector(".brand .top").getAnimations().some(a => a.effect.getTiming().duration === 560),
+            barRising: document.querySelector(".brand .b2").getAnimations().some(a => a.effect.getTiming().duration === 520),
             focused: document.activeElement.id, intact: document.querySelector(".brand").classList.contains("intact") }));
           assert.equal(motion.focused, "doneHeading"); assert(!motion.intact);
-          assert(reduce ? motion.count === 0 : motion.count > 0 && motion.topMoving, JSON.stringify(motion));
+          assert(reduce ? motion.count === 0 : motion.count > 0 && motion.barRising, JSON.stringify(motion));
           await sleep(1000);
-          assert.equal(await welcome.$eval(".whole-note", el => getComputedStyle(el).opacity), "0");
+          // On: the bars have come up to full strength.
+          await welcome.waitForFunction(() => getComputedStyle(document.querySelector(".brand .b2")).opacity === "1", { timeout: 3000 });
         }
         await gotoExtensionPage(welcome, localized.extensionId, "welcome.html"); // a reload
         await welcome.waitForSelector("#done:not(.off)");

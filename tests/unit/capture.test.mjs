@@ -56,7 +56,7 @@ function sandbox({ streamLimit = 120_000, totalLimit = 400_000, maxEntries = 100
   // Inside the sandbox `window` is its global proxy: messages must come from it.
   const self = vm.runInContext("window", context);
   const control = (message) => {
-    for (const fn of listeners) fn({ source: self, data: { musicless: "control", ...message } });
+    for (const fn of listeners) fn({ source: self, data: { safi: "control", ...message } });
   };
   if (consented !== null) control({ type: "consent", consented });
   return { context, posted, control };
@@ -211,7 +211,7 @@ test("a subscribed stream gets each new append live", () => {
   assert.equal(live[0].entry.bytes.length, CLUSTERS[0].length);
 });
 
-test("calls the browser refuses are not recorded, and Musicless's own errors never reach the page", () => {
+test("calls the browser refuses are not recorded, and Safi's own errors never reach the page", () => {
   const env = sandbox();
   const mediaSource = new env.context.MediaSource();
   env.context.URL.createObjectURL(mediaSource);
@@ -223,7 +223,7 @@ test("calls the browser refuses are not recorded, and Musicless's own errors nev
   mediaSource.updating = true;
   assert.throws(() => mediaSource.endOfStream(), /InvalidStateError/);
   mediaSource.updating = false;
-  sb.appendBuffer(Symbol("not a buffer")); // the browser took it; Musicless cannot copy it
+  sb.appendBuffer(Symbol("not a buffer")); // the browser took it; Safi cannot copy it
   const { entries } = replay(env, 1);
   assert.equal(entries.map((e) => e.kind).join(), "buffer,append", "only what the browser accepted");
 });
@@ -437,11 +437,11 @@ test("an unsubscribe posted by the page does not stop a subscription", () => {
 
 // In Firefox the content script says from its start, and every second, that
 // it runs (main.js). `tick` is one of this script's own seconds. A video
-// Musicless routed carries its leash (audio.js).
+// Safi routed carries its leash (audio.js).
 function firefoxPage({ pathname = "/watch", routed = true } = {}) {
   let watch = null;
   const reloads = [];
-  const video = { paused: false, ended: false, muted: false, volume: 1, currentTime: 42.7, dataset: {}, ...(routed ? { musiclessLeash: {} } : {}) };
+  const video = { paused: false, ended: false, muted: false, volume: 1, currentTime: 42.7, dataset: {}, ...(routed ? { safiLeash: {} } : {}) };
   class PageURL extends URL {
     static createObjectURL() { return "blob:test/1"; }
   }
@@ -456,7 +456,7 @@ function firefoxPage({ pathname = "/watch", routed = true } = {}) {
   return { ...env, video, location, reloads, tick: (seconds = 1) => { for (let i = 0; i < seconds; i++) watch?.(); } };
 }
 
-test("once the content script has not said it runs for 5 s, the page reloads where a video Musicless routed plays", () => {
+test("once the content script has not said it runs for 5 s, the page reloads where a video Safi routed plays", () => {
   const page = firefoxPage();
   page.control({ type: "alive" });
   page.tick(4);
@@ -475,20 +475,20 @@ test("once the content script has not said it runs for 5 s, the page reloads whe
   assert.equal(page.reloads.length, 1, "once");
 });
 
-test("a video Musicless was holding for the user counts as playing", () => {
+test("a video Safi was holding for the user counts as playing", () => {
   const page = firefoxPage();
   page.video.paused = true;
-  page.video.dataset.musiclessPlaybackHeld = "1";
+  page.video.dataset.safiPlaybackHeld = "1";
   page.control({ type: "alive" });
   page.tick(5);
   assert.deepEqual(page.reloads, ["https://www.youtube.com/watch?v=a&t=42s"]);
 });
 
-test("no reload for a video Musicless never routed or a muted one; elsewhere than a watch page, a plain reload", () => {
+test("no reload for a video Safi never routed or a muted one; elsewhere than a watch page, a plain reload", () => {
   const unrouted = firefoxPage({ routed: false });
   unrouted.control({ type: "alive" });
   unrouted.tick(30);
-  assert.deepEqual(unrouted.reloads, [], "its own sound plays on without Musicless");
+  assert.deepEqual(unrouted.reloads, [], "its own sound plays on without Safi");
   const muted = firefoxPage();
   muted.video.muted = true;
   muted.control({ type: "alive" });
@@ -543,7 +543,7 @@ test("iPhone Safari ManagedMediaSource and ManagedSourceBuffer are captured when
   vm.runInContext(SOURCE, context);
   const self = vm.runInContext("window", context);
   const control = (message) => {
-    for (const fn of listeners) fn({ source: self, data: { musicless: "control", ...message } });
+    for (const fn of listeners) fn({ source: self, data: { safi: "control", ...message } });
   };
   control({ type: "consent", consented: true });
   const mms = new context.ManagedMediaSource();
@@ -590,7 +590,7 @@ test("WebKit ManagedMediaSource / ManagedSourceBuffer subclasses are never doubl
   vm.runInContext(SOURCE, context);
   const self = vm.runInContext("window", context);
   const control = (message) => {
-    for (const fn of listeners) fn({ source: self, data: { musicless: "control", ...message } });
+    for (const fn of listeners) fn({ source: self, data: { safi: "control", ...message } });
   };
   control({ type: "consent", consented: true });
   const mms = new context.ManagedMediaSource();

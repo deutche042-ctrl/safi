@@ -1,11 +1,11 @@
-/* All injected UI is namespaced under .musicless-* so it never collides with the
+/* All injected UI is namespaced under .safi-* so it never collides with the
    page's styles. button.js sets lang and dir from the extension's language,
    and the corners from the player's. Text over the picture follows YouTube's
    tooltip and dialog surfaces. */
 
 /* The processing frame. Keep it out of page flow and
    hit testing while its workers prepare audio for the visible video. */
-iframe.musicless-engine {
+iframe.safi-engine {
   display: block !important;
   position: fixed !important;
   right: 0 !important;
@@ -17,10 +17,10 @@ iframe.musicless-engine {
   pointer-events: none !important;
 }
 
-.musicless-btn,
-.musicless-tip,
-.musicless-notice,
-.musicless-dialog {
+.safi-btn,
+.safi-tip,
+.safi-notice,
+.safi-dialog {
   box-sizing: border-box;
   font-family: "YouTube Noto", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -28,14 +28,14 @@ iframe.musicless-engine {
 /* Arabic: YouTube's Latin face first, so the Latin words in Arabic text
    (such as YouTube) look as they do everywhere else, then the systems' Arabic
    faces. */
-.musicless-notice[lang="ar"],
-.musicless-dialog[lang="ar"] {
+.safi-notice[lang="ar"],
+.safi-dialog[lang="ar"] {
   font-family: "YouTube Noto", Roboto, "Segoe UI", "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Noto Naskh Arabic UI", Tahoma, sans-serif;
 }
 
 /* The button. In YouTube's control bar, YouTube's own .ytp-button gives it its
    size, its hover, its keyboard focus ring, and hides it with the controls. */
-.musicless-btn {
+.safi-btn {
   position: relative;
   margin: 0;
   padding: 0;
@@ -47,37 +47,37 @@ iframe.musicless-engine {
   cursor: pointer;
 }
 /* YouTube's own icons are pure white; its bar would make ours #eee. */
-.ytp-chrome-controls .musicless-btn.ytp-button { color: #fff; }
-.musicless-btn svg {
+.ytp-chrome-controls .safi-btn.ytp-button { color: #fff; }
+.safi-btn svg {
   display: block;
   width: 24px;
   height: 24px;
   margin: auto;
   pointer-events: none;
 }
-.musicless-btn:is([data-place="ytp"], [data-place="top"]) { display: inline-flex; align-items: center; justify-content: center; }
+.safi-btn:is([data-place="ytp"], [data-place="top"]) { display: inline-flex; align-items: center; justify-content: center; }
 /* The top row of the embedded and mobile players, and of a Short: 48 px icon
    buttons. Shorts' row lets clicks through to the video, and only its own
    buttons take them, as this one does. */
-.musicless-btn[data-place="top"] { width: 48px; height: 48px; pointer-events: auto; }
+.safi-btn[data-place="top"] { width: 48px; height: 48px; pointer-events: auto; }
 
-/* The note plain while the music plays, struck through while Musicless removes
+/* The note plain while the music plays, struck through while Safi removes
    it, as YouTube draws its mute button. */
-.musicless-btn .musicless-glyph-plain,
-.musicless-btn .musicless-glyph-dot { display: none; }
-.musicless-btn .musicless-glyph-struck { display: inline; }
+.safi-btn .safi-glyph-plain,
+.safi-btn .safi-glyph-dot { display: none; }
+.safi-btn .safi-glyph-struck { display: inline; }
 /* Off, before the first run and after a failure, the music is not removed:
-   the plain note. Before the first run and after a failure Musicless also waits
+   the plain note. Before the first run and after a failure Safi also waits
    for the user: a small dot in YouTube's red, where YouTube puts its own
    badges. */
-.musicless-btn:is([data-state="idle"], [data-state="setup"], [data-state="error"]) .musicless-glyph-plain { display: inline; }
-.musicless-btn:is([data-state="idle"], [data-state="setup"], [data-state="error"]) .musicless-glyph-struck { display: none; }
-.musicless-btn:is([data-state="setup"], [data-state="error"]) .musicless-glyph-dot { display: inline; fill: #ff0033; }
+.safi-btn:is([data-state="idle"], [data-state="setup"], [data-state="error"]) .safi-glyph-plain { display: inline; }
+.safi-btn:is([data-state="idle"], [data-state="setup"], [data-state="error"]) .safi-glyph-struck { display: none; }
+.safi-btn:is([data-state="setup"], [data-state="error"]) .safi-glyph-dot { display: inline; fill: #ff0033; }
 
 /* Where the player has no row of buttons: the bare glyph in its top corner
    (button.js sets the side), with the soft shadow YouTube gives its overlay
    icons, shown and hidden with the player's controls. */
-.musicless-btn[data-place="corner"] {
+.safi-btn[data-place="corner"] {
   position: absolute;
   top: 8px;
   z-index: 2147483600;
@@ -90,33 +90,33 @@ iframe.musicless-engine {
   transition: opacity 100ms linear;
 }
 /* In YouTube's players, below their own top-corner buttons. */
-.html5-video-player .musicless-btn[data-place="corner"] { top: 64px; }
+.html5-video-player .safi-btn[data-place="corner"] { top: 64px; }
 /* Hidden with the controls, it is not a target either: a click there goes to
    the video, as on the rest of the picture. */
-.ytp-autohide .musicless-btn[data-place="corner"]:not(:focus-visible) {
+.ytp-autohide .safi-btn[data-place="corner"]:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
 }
 
 /* A white ring, as YouTube draws over the picture. */
-.musicless-btn[data-place="corner"]:focus-visible,
-.musicless-btn[data-place="top"]:focus-visible,
-.musicless-notice:focus-visible .musicless-notice__disc,
-.musicless-dialog__action:focus-visible {
+.safi-btn[data-place="corner"]:focus-visible,
+.safi-btn[data-place="top"]:focus-visible,
+.safi-notice:focus-visible .safi-notice__disc,
+.safi-dialog__action:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
 /* In the control bar, YouTube draws its own ring when the keyboard is in use;
    this one is for when it does not. */
-.html5-video-player:not(.ytp-probably-keyboard-focus) .musicless-btn[data-place="ytp"]:focus-visible {
+.html5-video-player:not(.ytp-probably-keyboard-focus) .safi-btn[data-place="ytp"]:focus-visible {
   outline: 2px solid #fff;
   outline-offset: -4px;
   border-radius: 8px;
 }
 
 /* YouTube's tooltip pill: our tooltip, and the words under the spinner. */
-.musicless-tip,
-.musicless-notice__text {
+.safi-tip,
+.safi-notice__text {
   position: absolute;
   height: 25px;
   padding: 0 9px;
@@ -128,10 +128,10 @@ iframe.musicless-engine {
   line-height: 25px;
   white-space: nowrap;
 }
-.musicless-notice[lang="ar"] .musicless-notice__text { font-size: 14px; }
+.safi-notice[lang="ar"] .safi-notice__text { font-size: 14px; }
 /* Match the player's own tooltip typography, including its Arabic face and
    fullscreen scaling. The modern player uses a translucent glass surface. */
-.musicless-tip {
+.safi-tip {
   z-index: 2147483602;
   max-width: 260px;
   height: auto;
@@ -142,26 +142,26 @@ iframe.musicless-engine {
   line-height: 15px;
   pointer-events: none;
 }
-.ytp-delhi-modern .musicless-tip {
+.ytp-delhi-modern .safi-tip {
   border-radius: 8px;
   background: var(--yt-sys-color-baseline--overlay-background-medium-light, rgba(0, 0, 0, 0.3));
   backdrop-filter: var(--yt-frosted-glass-backdrop-filter-override, blur(16px));
   text-shadow: 0 0 2px #000;
 }
-.ytp-big-mode .musicless-tip { line-height: 22px; }
+.ytp-big-mode .safi-tip { line-height: 22px; }
 /* The tooltip sits outside the fading bottom bar. Follow its hidden state
    even when the pointer stays over the invisible button. */
-.ytp-autohide:has(.musicless-btn[data-place="ytp"]) .musicless-tip {
+.ytp-autohide:has(.safi-btn[data-place="ytp"]) .safi-tip {
   visibility: hidden;
 }
 
-/* One layer over the video while Musicless needs a wait or a click, below
+/* One layer over the video while Safi needs a wait or a click, below
    YouTube's controls (they stay usable). The wait: YouTube's own spinner
    (ours, drawn as YouTube's, in players without one), and two words under it
    in YouTube's tooltip pill; clicks go through to the video. The click: the
    whole video is the button, the round play button in the middle drawn as
    YouTube's own. */
-.musicless-notice {
+.safi-notice {
   position: absolute;
   z-index: 57;
   inset: 0;
@@ -174,16 +174,16 @@ iframe.musicless-engine {
   font-weight: 400;
   line-height: 25px;
   pointer-events: none;
-  animation: musicless-in 200ms ease-out;
+  animation: safi-in 200ms ease-out;
 }
-.musicless-notice:focus-visible { outline: none; }
-.musicless-tip[hidden],
-.musicless-notice[hidden],
-.musicless-dialog[hidden],
-.musicless-dialog__action[hidden] { display: none; }
+.safi-notice:focus-visible { outline: none; }
+.safi-tip[hidden],
+.safi-notice[hidden],
+.safi-dialog[hidden],
+.safi-dialog__action[hidden] { display: none; }
 /* Our spinner, for players without YouTube's and for less motion: a ring of
    YouTube's size and grey, three quarters of it drawn, turning. */
-.musicless-spinner {
+.safi-spinner {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -194,15 +194,15 @@ iframe.musicless-engine {
   border: 6px solid #ddd;
   border-left-color: transparent;
   border-radius: 50%;
-  animation: musicless-spin 1s linear infinite;
+  animation: safi-spin 1s linear infinite;
 }
-.musicless-notice[data-theirs="true"] .musicless-spinner,
-.musicless-notice[data-kind="action"] .musicless-spinner { display: none; }
-.musicless-notice__text { top: calc(50% + 48px); left: 50%; transform: translateX(-50%); }
-.musicless-notice[data-kind="status"][data-words="false"] .musicless-notice__text { display: none; }
-.musicless-notice__disc { display: none; }
-.musicless-notice[data-kind="action"] { pointer-events: auto; cursor: pointer; }
-.musicless-notice[data-kind="action"] .musicless-notice__disc {
+.safi-notice[data-theirs="true"] .safi-spinner,
+.safi-notice[data-kind="action"] .safi-spinner { display: none; }
+.safi-notice__text { top: calc(50% + 48px); left: 50%; transform: translateX(-50%); }
+.safi-notice[data-kind="status"][data-words="false"] .safi-notice__text { display: none; }
+.safi-notice__disc { display: none; }
+.safi-notice[data-kind="action"] { pointer-events: auto; cursor: pointer; }
+.safi-notice[data-kind="action"] .safi-notice__disc {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -217,40 +217,40 @@ iframe.musicless-engine {
 }
 /* A Short's overlay owns swipes and the action rail. Only the center Play
    control intercepts a tap when the browser requires a gesture for audio. */
-shorts-video > .musicless-notice[data-kind="action"],
-#player-container-id > .musicless-notice[data-kind="action"] { z-index: 2147483600; pointer-events: none; }
-shorts-video > .musicless-notice[data-kind="action"] .musicless-notice__disc,
-shorts-video > .musicless-notice[data-kind="action"] .musicless-notice__text,
-#player-container-id > .musicless-notice[data-kind="action"] .musicless-notice__disc,
-#player-container-id > .musicless-notice[data-kind="action"] .musicless-notice__text { pointer-events: auto; }
+shorts-video > .safi-notice[data-kind="action"],
+#player-container-id > .safi-notice[data-kind="action"] { z-index: 2147483600; pointer-events: none; }
+shorts-video > .safi-notice[data-kind="action"] .safi-notice__disc,
+shorts-video > .safi-notice[data-kind="action"] .safi-notice__text,
+#player-container-id > .safi-notice[data-kind="action"] .safi-notice__disc,
+#player-container-id > .safi-notice[data-kind="action"] .safi-notice__text { pointer-events: auto; }
 /* A play sign's weight sits left of its box: 2 px to the right looks centred. */
-.musicless-notice__disc svg { display: block; width: 60px; height: 60px; margin-left: 2px; }
-.musicless-notice[data-kind="action"]:hover .musicless-notice__disc { background: rgba(0, 0, 0, 0.65); }
-.musicless-notice[data-kind="action"]:active .musicless-notice__disc { transform: scale(0.96); }
+.safi-notice__disc svg { display: block; width: 60px; height: 60px; margin-left: 2px; }
+.safi-notice[data-kind="action"]:hover .safi-notice__disc { background: rgba(0, 0, 0, 0.65); }
+.safi-notice[data-kind="action"]:active .safi-notice__disc { transform: scale(0.96); }
 /* YouTube's spinner, shown for our wait (YouTube hides it with an inline
    display: none), and out of the way while the play button asks for the click. */
-.musicless-waiting .ytp-spinner { display: block !important; }
-.musicless-blocked .ytp-spinner { visibility: hidden; }
-@keyframes musicless-spin { to { transform: rotate(360deg); } }
-@keyframes musicless-in { from { opacity: 0; } }
+.safi-waiting .ytp-spinner { display: block !important; }
+.safi-blocked .ytp-spinner { visibility: hidden; }
+@keyframes safi-spin { to { transform: rotate(360deg); } }
+@keyframes safi-in { from { opacity: 0; } }
 
 /* Around the dialog: a clear layer over the video, below YouTube's own
    controls. On mobile watch and Shorts, button.js floats the scrim and dialog
    on the root layer above YouTube's touch overlay so taps reach them. */
-.musicless-scrim {
+.safi-scrim {
   position: absolute;
   z-index: 30;
   inset: 0;
   pointer-events: auto; /* stays clickable even when a mobile ancestor disables pointer-events */
 }
-.musicless-scrim--floating {
+.safi-scrim--floating {
   position: fixed;
   z-index: 2147483600;
   inset: auto;
 }
 
 /* The recovery dialog, in the middle of the player. */
-.musicless-dialog {
+.safi-dialog {
   position: absolute;
   z-index: 2147483601;
   inset: 0;
@@ -270,36 +270,36 @@ shorts-video > .musicless-notice[data-kind="action"] .musicless-notice__text,
   pointer-events: auto;
   user-select: none;
 }
-.musicless-dialog:focus { outline: none; } /* focused itself only to be read out */
+.safi-dialog:focus { outline: none; } /* focused itself only to be read out */
 /* No player to sit in: over the video, placed by button.js. */
-.musicless-dialog--floating { position: fixed; inset: auto; margin: 0; max-height: calc(100vh - 16px); }
-.musicless-dialog__title {
+.safi-dialog--floating { position: fixed; inset: auto; margin: 0; max-height: calc(100vh - 16px); }
+.safi-dialog__title {
   margin: 0 0 4px;
   font-size: 17px;
   font-weight: 500;
   line-height: 26px;
 }
-.musicless-dialog__message {
+.safi-dialog__message {
   margin: 0 0 20px;
   color: #aaa;
   font-size: 14px;
   line-height: 22px;
   overflow-wrap: anywhere;
 }
-.musicless-dialog__message:empty { display: none; }
-.musicless-dialog__title:has(+ .musicless-dialog__message:empty) { margin-bottom: 20px; }
+.safi-dialog__message:empty { display: none; }
+.safi-dialog__title:has(+ .safi-dialog__message:empty) { margin-bottom: 20px; }
 /* Arabic letters are smaller than Latin ones at the same size: one step up,
    in the same boxes. */
-.musicless-dialog[lang="ar"] .musicless-dialog__title { font-size: 18px; font-weight: 600; }
-.musicless-dialog[lang="ar"] .musicless-dialog__message { font-size: 15px; }
-.musicless-dialog[lang="ar"] .musicless-dialog__action { font-size: 15px; }
-.musicless-dialog__actions {
+.safi-dialog[lang="ar"] .safi-dialog__title { font-size: 18px; font-weight: 600; }
+.safi-dialog[lang="ar"] .safi-dialog__message { font-size: 15px; }
+.safi-dialog[lang="ar"] .safi-dialog__action { font-size: 15px; }
+.safi-dialog__actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
 }
-.musicless-dialog__action {
+.safi-dialog__action {
   min-height: 36px;
   margin: 0;
   padding: 8px 16px;
@@ -315,30 +315,30 @@ shorts-video > .musicless-notice[data-kind="action"] .musicless-notice__text,
   cursor: pointer;
 }
 @media (max-height: 260px) {
-  .musicless-dialog { padding: 14px 16px 16px; }
-  .musicless-dialog__message { margin-bottom: 12px; }
+  .safi-dialog { padding: 14px 16px 16px; }
+  .safi-dialog__message { margin-bottom: 12px; }
 }
-.musicless-dialog__action:hover { background: rgba(255, 255, 255, 0.2); }
-.musicless-dialog__action--main { background: #f1f1f1; color: #0f0f0f; }
-.musicless-dialog__action--main:hover { background: #d9d9d9; }
+.safi-dialog__action:hover { background: rgba(255, 255, 255, 0.2); }
+.safi-dialog__action--main { background: #f1f1f1; color: #0f0f0f; }
+.safi-dialog__action--main:hover { background: #d9d9d9; }
 @media (prefers-reduced-motion: no-preference) {
-  .musicless-dialog__action { transition: transform 150ms ease-out, background-color 150ms ease-out; }
-  .musicless-dialog__action:active { transform: scale(0.97); }
+  .safi-dialog__action { transition: transform 150ms ease-out, background-color 150ms ease-out; }
+  .safi-dialog__action:active { transform: scale(0.97); }
 }
 
 /* Fullscreen on a large screen: YouTube scales its controls up too. */
-.ytp-big-mode .musicless-spinner { width: 128px; height: 128px; margin: -64px 0 0 -64px; border-width: 12px; }
-.ytp-big-mode .musicless-notice__text { top: calc(50% + 88px); height: 34px; padding: 0 12px; border-radius: 10px; font-size: 18px; line-height: 34px; }
-.ytp-big-mode .musicless-notice[data-kind="action"] .musicless-notice__disc { width: 144px; height: 144px; margin: -72px 0 0 -72px; }
-.ytp-big-mode .musicless-notice__disc svg { width: 90px; height: 90px; }
-.ytp-big-mode .musicless-dialog { width: 440px; max-width: calc(100% - 24px); }
-.ytp-big-mode .musicless-dialog__title { font-size: 20px; line-height: 28px; }
-.ytp-big-mode .musicless-dialog__message,
-.ytp-big-mode .musicless-dialog__action { font-size: 17px; line-height: 24px; }
+.ytp-big-mode .safi-spinner { width: 128px; height: 128px; margin: -64px 0 0 -64px; border-width: 12px; }
+.ytp-big-mode .safi-notice__text { top: calc(50% + 88px); height: 34px; padding: 0 12px; border-radius: 10px; font-size: 18px; line-height: 34px; }
+.ytp-big-mode .safi-notice[data-kind="action"] .safi-notice__disc { width: 144px; height: 144px; margin: -72px 0 0 -72px; }
+.ytp-big-mode .safi-notice__disc svg { width: 90px; height: 90px; }
+.ytp-big-mode .safi-dialog { width: 440px; max-width: calc(100% - 24px); }
+.ytp-big-mode .safi-dialog__title { font-size: 20px; line-height: 28px; }
+.ytp-big-mode .safi-dialog__message,
+.ytp-big-mode .safi-dialog__action { font-size: 17px; line-height: 24px; }
 
 /* Text for screen readers only: the live region, and the play button's name. */
-.musicless-sr-only,
-.musicless-notice[data-kind="action"] .musicless-notice__text {
+.safi-sr-only,
+.safi-notice[data-kind="action"] .safi-notice__text {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -353,5 +353,5 @@ shorts-video > .musicless-notice[data-kind="action"] .musicless-notice__text,
 /* Less motion: nothing fades, and the wait is a still ring (button.js uses
    ours rather than YouTube's turning one); the words say what it is. */
 @media (prefers-reduced-motion: reduce) {
-  .musicless-btn, .musicless-notice, .musicless-notice__disc, .musicless-spinner { transition: none; animation: none; }
+  .safi-btn, .safi-notice, .safi-notice__disc, .safi-spinner { transition: none; animation: none; }
 }

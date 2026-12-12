@@ -1,15 +1,15 @@
-// What Musicless shows on each video: a view of one Session.
-// - A button that turns Musicless on or off for the current video, in the
+// What Safi shows on each video: a view of one Session.
+// - A button that turns Safi on or off for the current video, in the
 //   player's own row of buttons (YouTube's bar, an embed's or a Short's top
 //   row), or in the corner of a player without controls: a note while the music
-//   plays, struck through while Musicless removes it; with a small dot while
-//   Musicless waits for the user (before the first run, after a failure).
-// - In the middle of the video, only while Musicless needs the user to wait or to
+//   plays, struck through while Safi removes it; with a small dot while
+//   Safi waits for the user (before the first run, after a failure).
+// - In the middle of the video, only while Safi needs the user to wait or to
 //   click: YouTube's spinner with two words under it while the first audio is
 //   prepared; a round play button when the browser waits for a click to play
 //   sound.
-// - The recovery dialog when Musicless could not remove the music, or, on a
-//   video that played before Musicless was turned on, to say that a reload will.
+// - The recovery dialog when Safi could not remove the music, or, on a
+//   video that played before Safi was turned on, to say that a reload will.
 
 import { setLanguage, t } from "./i18n.js";
 import { CUT, CUT_WIDTH, DOT, NOTE, STRIKE, STRIKE_WIDTH } from "./player-glyph.js";
@@ -64,19 +64,19 @@ function html(tag, properties, ...children) {
 }
 const note = (attributes) => svg("g", { fill: "currentColor", ...attributes }, ...NOTE.map(([tag, a]) => svg(tag, a)));
 function glyph() {
-  const cut = `musicless-cut-${++glyphs}`;
+  const cut = `safi-cut-${++glyphs}`;
   return svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" },
     svg("mask", { id: cut, maskUnits: "userSpaceOnUse" },
       svg("rect", { width: 24, height: 24, fill: "#fff" }),
       svg("path", { d: CUT, stroke: "#000", "stroke-width": CUT_WIDTH, "stroke-linecap": "round" })),
-    note({ class: "musicless-glyph-plain" }),
-    svg("g", { class: "musicless-glyph-struck" },
+    note({ class: "safi-glyph-plain" }),
+    svg("g", { class: "safi-glyph-struck" },
       note({ mask: `url(#${cut})` }),
       svg("path", { d: STRIKE, stroke: "currentColor", "stroke-width": STRIKE_WIDTH, "stroke-linecap": "round", fill: "none" })),
-    svg("circle", { class: "musicless-glyph-dot", ...DOT }));
+    svg("circle", { class: "safi-glyph-dot", ...DOT }));
 }
 
-// Only the user's own clicks operate Musicless, never ones the page dispatches.
+// Only the user's own clicks operate Safi, never ones the page dispatches.
 const trusted = (handler) => (event) => {
   event.stopPropagation();
   event.preventDefault();
@@ -146,7 +146,7 @@ function childHolding(row, element) {
   return element ?? row.firstElementChild;
 }
 // Does YouTube's spinner really show (it may be hidden some other way than the
-// one musicless-waiting undoes)?
+// one safi-waiting undoes)?
 function renders(element) {
   const box = element.getBoundingClientRect();
   return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden";
@@ -157,11 +157,11 @@ const minimized = (host) => host.classList.contains("ytp-player-minimized");
 let dialogs = 0;
 
 // What buttons put in the page: their elements, and their marks on the player.
-const PARTS = ".musicless-btn, .musicless-tip, .musicless-sr-only, .musicless-notice, .musicless-scrim, .musicless-dialog";
-const MARKS = ["musicless-waiting", "musicless-blocked"];
+const PARTS = ".safi-btn, .safi-tip, .safi-sr-only, .safi-notice, .safi-scrim, .safi-dialog";
+const MARKS = ["safi-waiting", "safi-blocked"];
 
 export class Button {
-  // What an earlier copy of Musicless's buttons left in the page (Firefox; main.js).
+  // What an earlier copy of Safi's buttons left in the page (Firefox; main.js).
   static removeLeftovers() {
     for (const element of document.querySelectorAll(PARTS)) element.remove();
     for (const host of document.querySelectorAll(MARKS.map((mark) => `.${mark}`).join())) host.classList.remove(...MARKS);
@@ -181,12 +181,13 @@ export class Button {
     this.marked = null; // [player, class]: YouTube's spinner shown for our wait, or hidden under the play button
     this.unseen = null; // YouTube's spinner, if it did not show when marked: ours is drawn instead
 
-    this.el = setLanguage(html("button", { type: "button", className: "musicless-btn" }, glyph()));
+    this.el = setLanguage(html("button", { type: "button", className: "safi-btn" }, glyph()));
     keepPointer(this.el);
     keepKeys(this.el);
     this.el.addEventListener("click", trusted(() => {
       const status = this.session.status;
       if (status === "setup") openWelcome();
+      else if (this.session.failure?.passive) this.session.turnOff(); // leave this site's sound alone
       else if (this.session.failure) this.openRecovery({ focus: true });
       else if (status === "blocked") {
         // What the tooltip says, "Restore original sound"; the click also lets
@@ -202,11 +203,11 @@ export class Button {
     // for each attempt rather than for a change of intent. (A page's play()
     // reaches the element too: intent.js passes it on.)
     this.onPlay = () => {
-      if (!this.retired && this.session.failure && this.dismissed) this.openRecovery({ focus: true });
+      if (!this.retired && this.session.failure && !this.session.failure.passive && this.dismissed) this.openRecovery({ focus: true });
     };
     video.addEventListener("play", this.onPlay);
     // A tooltip in the player's own style, on hover and on keyboard focus.
-    this.tip = setLanguage(html("div", { className: "musicless-tip", hidden: true }));
+    this.tip = setLanguage(html("div", { className: "safi-tip", hidden: true }));
     this.tip.setAttribute("aria-hidden", "true");
     this.el.addEventListener("pointerenter", () => this.showTip());
     this.el.addEventListener("pointerleave", () => this.hideTip());
@@ -217,7 +218,7 @@ export class Button {
 
     // Status changes for screen readers: a live region beside the button (one
     // inside a button is unreliable), written only when the status changes.
-    this.live = setLanguage(html("span", { className: "musicless-sr-only" }));
+    this.live = setLanguage(html("span", { className: "safi-sr-only" }));
     this.live.setAttribute("role", "status");
 
     this.notice = this.buildNotice();
@@ -232,7 +233,7 @@ export class Button {
     const status = session.status;
     const [state, tip, says] = STATES[status] ?? STATES.off;
     if (this.el.dataset.state !== state) this.el.dataset.state = state;
-    if (this.el.dataset.musiclessStatus !== status) this.el.dataset.musiclessStatus = status;
+    if (this.el.dataset.safiStatus !== status) this.el.dataset.safiStatus = status;
     // A toggle while it is one (named for what it does, pressed while it does
     // it); setup and a failure open something instead.
     const toggle = status !== "setup" && status !== "failed";
@@ -269,8 +270,11 @@ export class Button {
         const final = action === null;
         this.retryBtn.hidden = final;
         this.retryBtn.textContent = action === "reload" ? TEXT.reload : TEXT.retry;
-        this.returnBtn.classList.toggle("musicless-dialog__action--main", final);
-        this.openRecovery({ focus: true });
+        this.returnBtn.classList.toggle("safi-dialog__action--main", final);
+        // A passive failure means this site's sound cannot be read at all; the
+        // video keeps its own sound and no dialog is forced over a feed.
+        if (session.failure.passive) this.closeRecovery();
+        else this.openRecovery({ focus: true });
       } else {
         this.closeRecovery();
       }
@@ -285,9 +289,9 @@ export class Button {
   // the button, a round play button in the middle its sign.
   buildNotice() {
     const play = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" }, svg("path", { d: PLAY, fill: "currentColor" }));
-    this.noticeText = html("span", { className: "musicless-notice__text" });
-    const notice = setLanguage(html("button", { type: "button", className: "musicless-notice", hidden: true, tabIndex: -1 },
-      html("span", { className: "musicless-spinner" }), html("span", { className: "musicless-notice__disc" }, play), this.noticeText));
+    this.noticeText = html("span", { className: "safi-notice__text" });
+    const notice = setLanguage(html("button", { type: "button", className: "safi-notice", hidden: true, tabIndex: -1 },
+      html("span", { className: "safi-spinner" }), html("span", { className: "safi-notice__disc" }, play), this.noticeText));
     keepPointer(notice);
     keepKeys(notice);
     notice.addEventListener("click", trusted(() => {
@@ -311,10 +315,10 @@ export class Button {
     // players, and for anyone who asks for less motion (it stands still).
     // While the play button asks for the click, YouTube's stays out.
     const spinner = this.host?.querySelector(".ytp-spinner");
-    const marked = !!spinner && this.marked?.[0] === this.host && this.marked[1] === "musicless-waiting";
+    const marked = !!spinner && this.marked?.[0] === this.host && this.marked[1] === "safi-waiting";
     if (marked && renders(this.host) && !renders(spinner)) this.unseen = spinner;
     const theirs = !stillness.matches && !!spinner && spinner !== this.unseen;
-    this.markHost(show ? this.host : null, blocked ? "musicless-blocked" : theirs ? "musicless-waiting" : null);
+    this.markHost(show ? this.host : null, blocked ? "safi-blocked" : theirs ? "safi-waiting" : null);
     if (!show) return;
     if (this.notice.dataset.theirs !== String(theirs)) this.notice.dataset.theirs = String(theirs);
     if (this.noticeText.textContent !== text) this.noticeText.textContent = text;
@@ -372,19 +376,19 @@ export class Button {
   // ---- the recovery dialog ----------------------------------------------------
 
   buildRecovery() {
-    const id = `musicless-dialog-${++dialogs}`;
+    const id = `safi-dialog-${++dialogs}`;
     // Its title and reason are written by render(), before it first shows.
-    this.recoveryTitle = html("p", { className: "musicless-dialog__title", id: `${id}-title` });
-    this.recoveryMessage = html("p", { className: "musicless-dialog__message", id: `${id}-message` });
+    this.recoveryTitle = html("p", { className: "safi-dialog__title", id: `${id}-title` });
+    this.recoveryMessage = html("p", { className: "safi-dialog__message", id: `${id}-message` });
     this.retryBtn = this.action("retry", () => this.session.retry());
-    this.retryBtn.classList.add("musicless-dialog__action--main");
+    this.retryBtn.classList.add("safi-dialog__action--main");
     this.returnBtn = this.action("original", () => this.session.turnOff());
     this.returnBtn.textContent = TEXT.original;
     // The way out first, as a quiet text button; the action that keeps the
     // music off last, where dialogs put their main one, and focused. The
     // dialog itself is focused when its one action is the music (openRecovery).
-    const panel = setLanguage(html("div", { className: "musicless-dialog", hidden: true, tabIndex: -1 }, this.recoveryTitle,
-      this.recoveryMessage, html("div", { className: "musicless-dialog__actions" }, this.returnBtn, this.retryBtn)));
+    const panel = setLanguage(html("div", { className: "safi-dialog", hidden: true, tabIndex: -1 }, this.recoveryTitle,
+      this.recoveryMessage, html("div", { className: "safi-dialog__actions" }, this.returnBtn, this.retryBtn)));
     panel.setAttribute("role", "alertdialog");
     panel.setAttribute("aria-labelledby", this.recoveryTitle.id);
     keepKeys(panel, { all: true });
@@ -403,7 +407,7 @@ export class Button {
     keepPointer(panel, "click");
     // Over the video around it, a clear layer (below YouTube's own controls): a
     // click there closes the dialog, as Escape does; the video stays paused.
-    this.scrim = html("div", { className: "musicless-scrim" });
+    this.scrim = html("div", { className: "safi-scrim" });
     keepPointer(this.scrim);
     this.scrim.addEventListener("click", trusted(() => this.dismiss()));
     return panel;
@@ -418,7 +422,7 @@ export class Button {
   }
 
   action(name, handler) {
-    const button = html("button", { type: "button", className: "musicless-dialog__action" });
+    const button = html("button", { type: "button", className: "safi-dialog__action" });
     button.dataset.action = name;
     button.addEventListener("click", trusted(() => {
       if (shown(this.el)) this.el.focus();
@@ -447,7 +451,7 @@ export class Button {
     this.scrim.remove();
     this.recovery.style.cssText = "";
     this.scrim.style.cssText = "";
-    this.scrim.classList.remove("musicless-scrim--floating");
+    this.scrim.classList.remove("safi-scrim--floating");
     this.follow(false);
   }
 
@@ -473,8 +477,8 @@ export class Button {
         player.append(this.scrim, this.recovery);
         focused?.focus(); // moving it blurs whatever is focused inside
       }
-      this.recovery.classList.remove("musicless-dialog--floating");
-      this.scrim.classList.remove("musicless-scrim--floating");
+      this.recovery.classList.remove("safi-dialog--floating");
+      this.scrim.classList.remove("safi-scrim--floating");
       this.recovery.style.cssText = "";
       this.scrim.style.cssText = "";
       this.follow(false);
@@ -493,9 +497,9 @@ export class Button {
         focused?.focus();
       }
     }
-    this.scrim.classList.toggle("musicless-scrim--floating", mobile);
+    this.scrim.classList.toggle("safi-scrim--floating", mobile);
     if (!mobile) this.scrim.style.cssText = "";
-    this.recovery.classList.add("musicless-dialog--floating");
+    this.recovery.classList.add("safi-dialog--floating");
     this.follow(true);
     const rect = this.video.getBoundingClientRect();
     const offscreen = rect.width < 1 || rect.height < 1 ||
@@ -607,7 +611,7 @@ export class Button {
   }
 }
 
-// Before the first run, the welcome page turns Musicless on (background.js opens
+// Before the first run, the welcome page turns Safi on (background.js opens
 // or focuses it).
 function openWelcome() {
   try {

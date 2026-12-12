@@ -2,6 +2,12 @@
 // They turn the byte stream a player appends into encoded audio frames with
 // media timestamps, ready for WebCodecs' AudioDecoder. Appends can split an
 // element anywhere, so each parser keeps the unparsed tail until more arrives.
+//
+// The MP4 parser also reads a plain file played whole (a site that leaves Media
+// Source out of it): its moov box holds the sample table, so the audio of the
+// bytes streamed in is located there (mp4-samples.js).
+
+import { boxes, child, readUint, sampleTable } from "./mp4-samples.js";
 
 export function createDemuxer(mime) {
   if (/webm/i.test(mime)) return new WebmDemuxer();
@@ -76,12 +82,6 @@ function readVint(bytes, pos, keepMarker) {
     if (bytes[pos + i] !== 0xff) allOnes = false;
   }
   return { value, length, unknown: !keepMarker && allOnes };
-}
-
-function readUint(bytes, start, end) {
-  let value = 0;
-  for (let i = start; i < end; i++) value = value * 256 + bytes[i];
-  return value;
 }
 
 function readFloat(bytes, start, end) {
@@ -208,28 +208,6 @@ class WebmDemuxer {
 // Fragmented MP4: moov for the audio track's config, moof + mdat for samples.
 // ---------------------------------------------------------------------------
 
-function boxes(bytes, start, end) {
-  const out = [];
-  let pos = start;
-  while (pos + 8 <= end) {
-    let size = readUint(bytes, pos, pos + 4);
-    const type = String.fromCharCode(...bytes.subarray(pos + 4, pos + 8));
-    let header = 8;
-    if (size === 1) {
-      size = readUint(bytes, pos + 8, pos + 16);
-      header = 16;
-    } else if (size === 0) {
-      size = end - pos;
-    }
-    if (size < header || pos + size > end) break;
-    out.push({ type, start: pos, body: pos + header, end: pos + size });
-    pos += size;
-  }
-  return out;
-}
-
-const child = (bytes, box, type) => boxes(bytes, box.body, box.end).find((b) => b.type === type);
-
 function descriptorLength(bytes, pos) {
   let length = 0;
   let count = 0;
@@ -268,14 +246,22 @@ class Mp4Demuxer {
     this.track = null; // { id, timescale, config, defaults, editSeconds }
     this.pendingMoof = null;
     this.config = null;
+    this.samples = null; // a plain file's sample table (moov), once its header is read
+    this.nextSample = 0; // where `samples` goes on from: bytes can arrive again after a seek
+    this.queueBase = 0; // where the queue's first byte it in the file
+    this.pending = null; // the first bytes of a sample the last read split
   }
 
   reset() {
     this.queue.clear();
     this.pendingMoof = null;
+    this.pending = null;
   }
 
-  push(chunk, offset = 0) {
+  // `fileOffset` is where these bytes start in a plain file the site plays
+  // whole (progressive.js); appends from a Media Source have none.
+  push(chunk, offset = 0, fileOffset = null) {
+    if (fileOffset !== null) return this.pushFile(chunk, fileOffset);
     this.queue.push(chunk);
     const bytes = this.queue.bytes;
     const frames = [];
@@ -290,6 +276,81 @@ class Mp4Demuxer {
       pos = box.end;
     }
     this.queue.consume(pos);
+    return frames;
+  }
+
+  // Bytes of a whole file, in the order they were read: the header (moov) is
+  // parsed as it arrives, then every audio sample it names is cut out of the
+  // bytes that hold it (the video's bytes are skipped).
+  pushFile(bytes, base) {
+    if (!this.samples) {
+      const header = this.pushHeader(bytes, base);
+      if (!header) return [];
+      ({ bytes, base } = header);
+    }
+    // A sample split across two reads: its first bytes wait for the rest.
+    if (this.pending && this.pending.base + this.pending.bytes.length === base) {
+      const joined = new Uint8Array(this.pending.bytes.length + bytes.length);
+      joined.set(this.pending.bytes);
+      joined.set(bytes, this.pending.bytes.length);
+      bytes = joined;
+      base = this.pending.base;
+    }
+    this.pending = null;
+    const frames = this.pushSamples(bytes, base);
+    const next = this.samples[this.nextSample];
+    if (next && next.offset < base + bytes.length) this.pending = { base: next.offset, bytes: bytes.slice(next.offset - base) };
+    return frames;
+  }
+
+  // Hold the file's boxes until its header (moov) is complete. Then the bytes
+  // after it are media data, returned to be read as samples.
+  pushHeader(bytes, base) {
+    if (!this.queue.bytes.length) this.queueBase = base;
+    this.queue.push(bytes);
+    const all = this.queue.bytes;
+    let pos = 0;
+    for (const box of boxes(all, 0, all.length)) {
+      pos = box.end;
+      if (box.type !== "moov") continue;
+      this.parseMoov(all, box);
+      if (this.samples) break;
+    }
+    if (!this.samples) {
+      this.queue.consume(pos);
+      this.queueBase += pos;
+      return null;
+    }
+    const rest = all.slice(pos);
+    const start = this.queueBase + pos;
+    this.queue.clear();
+    return rest.length ? { bytes: rest, base: start } : null;
+  }
+
+  // The samples that these bytes hold whole. Reading from before the current
+  // sample (a player re-reading the file after a seek) rewinds to it.
+  pushSamples(bytes, base) {
+    const samples = this.samples;
+    const end = base + bytes.length;
+    let i = this.nextSample;
+    if ((i < samples.length && samples[i].offset < base) || (i > 0 && samples[i - 1].offset >= base)) {
+      let lo = 0;
+      let hi = samples.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (samples[mid].offset < base) lo = mid + 1;
+        else hi = mid;
+      }
+      i = lo;
+    }
+    const frames = [];
+    for (; i < samples.length; i++) {
+      const sample = samples[i];
+      if (sample.offset + sample.size > end) break;
+      const at = sample.offset - base;
+      frames.push({ data: bytes.slice(at, at + sample.size), time: sample.time, duration: sample.duration });
+    }
+    this.nextSample = i;
     return frames;
   }
 
@@ -345,6 +406,8 @@ class Mp4Demuxer {
         if (!(bytes[at] & 0x80)) editSeconds = readUint(bytes, at, at + size) / timescale;
       }
       this.track = { id, timescale, defaults: trex.get(id) ?? {}, editSeconds };
+      // A plain file keeps its samples' places in this track's sample table.
+      if (!mvex) this.samples = sampleTable(bytes, stbl, timescale)?.map((sample) => ({ ...sample, time: sample.time - editSeconds })) ?? null;
       // Live streams repeat the init segment with every fragment: keep one config while it is unchanged.
       const config = {
         codec: `mp4a.40.${objectType}`,

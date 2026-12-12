@@ -1,160 +1,200 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/musicless-logo-paper.svg">
-    <img src="assets/brand/musicless-logo-ink.svg" alt="Musicless" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/safi-logo-paper.svg">
+    <img src="assets/brand/safi-logo-ink.svg" alt="Safi" width="320">
   </picture>
 </h1>
 
-<p align="center"><b>Removes most of the music. Keeps the voices.</b></p>
+<p align="center"><b>صافي — watch YouTube without the music</b></p>
 
-Musicless is a free browser extension that removes most of the background
-music from YouTube videos while keeping speech and singing. Turn it on once,
-then watch as usual.
+<p align="center"><a href="#العربية">العربية ↓</a></p>
 
-It’s for anyone who wants to watch with less music, whether for religious
-reasons or personal preference. Some music can remain, especially quiet
-background music behind speech. Everything runs on your device.
+Safi (صافي, "clear") is a free browser extension that keeps the voices and
+silences the music in YouTube videos. It runs entirely on your device: no
+account, no server, no telemetry, no network requests.
 
-Musicless was called nomusic before its first release.
+Everything below is measured or verified on this machine unless it says
+otherwise. Where something is untested, it says so — see
+[What is verified](#what-is-verified).
 
-## Install
+## What it does
 
-Musicless works on a computer in Chrome, Edge, Brave and other Chromium
-browsers (version 111 or newer), and in Firefox (version 153 or newer).
-Musicless works in Firefox, Brave Nightly and Vivaldi on Android.
+Safi runs a two-stem separation model on the video's audio, on your device, and
+plays back the **vocals stem** in place of the original track. The accompaniment
+stem — music, instruments, most non-vocal sound — is simply not played.
 
-### Chrome Web Store
+- **How.** The audio the player appends is captured in the page, decoded, cut
+  into ~11.9-second windows on a fixed grid, and each window is separated by a
+  Spleeter 2-stem model (ONNX, WebAssembly, one CPU thread). Consecutive windows
+  crossfade over 46 ms so seams are not audible.
+- **It is not a filter.** It is a learned separation, so it handles music under
+  speech far better than an EQ or center-channel trick would.
+- **It is not perfect.** Separation is statistical: quiet music right behind
+  speech, and music with prominent backing vocals, can leave traces, and voices
+  can sound slightly duller than the original. Safi says this rather than
+  promising silence.
+- **It does not save, record, download or export anything.** Audio lives in
+  short in-memory buffers and is discarded as playback moves on. Nothing is
+  written to disk.
+- **It does not circumvent DRM.** Protected audio is detected and reported; it
+  is never processed, and the original sound is offered instead.
 
-Install [Musicless from the Chrome Web Store](https://chromewebstore.google.com/detail/musicless/fllcnhpmoanojfbncfpdencchjlgphco),
-then reload any YouTube tabs that were already open. The store keeps it up to
-date.
+## Install (local, no store)
 
-In Brave Nightly on Android, paste the following address into the address bar:
+Safi is not published to any store. Install the packaged build:
 
-```text
-brave://flags/#brave-android-extensions
-```
-
-Enable **Android extensions** and relaunch Brave Nightly. Open the Musicless
-store listing. If it offers **Add to Desktop**, turn on **Desktop site** for
-that tab, then tap **Add to Chrome**.
-
-### Firefox Add-ons
-
-Install [Musicless from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/musicless/)
-on desktop or Android, then reload any open YouTube tabs.
-
-### A GitHub Release
-
-For Chrome, Edge, Brave and other Chromium browsers on desktop:
-
-1. Download `musicless-<version>.zip` and `SHA256SUMS` from the
-   [releases](https://github.com/ieasybooks/musicless/releases) into the
-   same folder.
-2. Check the file, then the attestation:
-
-   ```sh
-   sha256sum -c --ignore-missing SHA256SUMS
-   gh attestation verify musicless-<version>.zip --repo ieasybooks/musicless
-   ```
-
-   On macOS, `shasum -a 256 -c --ignore-missing SHA256SUMS` checks the checksum file.
-3. Unzip it. Open `chrome://extensions` (in Edge, `edge://extensions`), turn
-   on **Developer mode**, click **Load unpacked**, and choose the unzipped
-   folder.
+1. Download `dist/safi-0.1.0.zip` and `dist/SHA256SUMS` from this project.
+2. Check the file: `sha256sum -c --ignore-missing SHA256SUMS`.
+3. Unzip it. Open `chrome://extensions` (Edge: `edge://extensions`), turn on
+   **Developer mode**, click **Load unpacked**, pick the unzipped folder.
 4. Reload any YouTube tabs that were already open.
-5. The first time, choose **Turn on Musicless** on the page that opens (or in the
-   toolbar popup, under the same words). Until you do, Musicless does not remove
-   music; its button on the player opens that page.
+5. On first run, choose **Turn on Safi**. Until you do, Safi processes no
+   audio.
 
-For a temporary install in desktop Firefox, download the release's
-`musicless-<version>-firefox.zip`, open `about:debugging`, choose
-**This Firefox**, then **Load Temporary Add-on**, and pick the zip. Firefox
-removes it when it closes.
+**Firefox** (desktop and Android): download
+`dist/safi-0.1.0-firefox.zip`, open `about:debugging#/runtime/this-firefox`,
+choose **Load Temporary Add-on**, and pick the zip. Firefox removes it when
+it closes.
 
-## Using Musicless
+Safi needs Chromium 111+ or Firefox 153+ (the Firefox manifest declares
+`strict_min_version 153.0`, the same floor the upstream project uses).
+It is tested on Chromium 158 (Chrome for Testing); Firefox was not available
+in this build environment.
 
-- **Start watching.** Choose **Turn on Musicless** after installation, then open YouTube.
-  If YouTube was already open, reload that page. You can also turn Musicless
-  on from your browser’s extensions menu.
-- **Give it a moment.** Musicless removes music automatically. A video
-  usually takes 1 to 2 seconds to start on a typical laptop. You’ll see the
-  loading spinner and **Removing music** while you wait. Jumping ahead in a
-  video may cause another short pause.
-- **Restore original sound.** Select the crossed-out music note in the video.
-  Its tooltip says **Restore original sound**. Select it again to **Remove music**.
-  Look beside captions on regular videos, in the action row on Shorts (above Like
-  on Android), or in the top row on supported embedded videos.
-- **Choose videos yourself.** Open Musicless from your browser’s extensions
-  menu. Turn off **Remove music by default**.
-  Then select the music note on any video where you want to remove the music.
-  Changing the default affects videos you open afterward. The player button
-  changes only the current video.
-- **If a play button appears in the middle**, press it to start the sound.
-- **If music removal fails**, the video pauses and stays silent. Choose
-  **Try again** or **Reload page** when offered, or choose **Play original sound**
-  to continue with the unprocessed audio, including any music. Copy-protected videos, such as rentals, can
-  only play with their music.
+## Using it
 
-Volume, mute, fullscreen and playback speed work as usual. You can jump to
-another part of the video, watch Shorts or live streams, and use supported
-YouTube videos on other websites. Musicless does not block ads.
+- **Turn it on once**, then watch as usual.
+- **The player control.** One extra button sits beside YouTube's own. Crossed
+  out means music is being silenced for this video. Press it to hear the
+  original sound; press again to silence the music.
+- **Choose videos yourself.** Open Safi from the toolbar: switch off
+  **Silence music by default**, then use the player button per video.
+- **If a play button appears in the middle of the video**, press it — the
+  browser needed a click before it would play sound.
+- **If it cannot process a video**, it says so plainly and offers the original
+  sound instead of pretending it worked.
 
-Something not working? [Report a problem](https://github.com/ieasybooks/musicless/issues/new?template=bug.yml).
-Help in Arabic: [استخدام «بلا موسيقى»](docs/help.ar.md).
+Nothing is uploaded, recorded or saved. See
+[the privacy policy](extension/privacy.html), which ships inside the
+extension so it needs no network.
 
-## What to expect
+## What is verified
 
-- **Some music may remain.** Quiet background music behind speech is
-  particularly difficult to remove. Voices can also sound a little duller.
-  Musicless cannot guarantee completely music-free playback.
-- **It uses your device’s processor.** In our tests, music removal used up to
-  about 400 MB of extra memory, shared across tabs. Slower devices may need
-  more time. The memory is freed a few minutes after the last video is paused
-  or closed.
-- **Live streams may pause.** Watching a little behind the live broadcast
-  reduces the pauses.
-- **Watch YouTube in your browser.** If an Android link opens in the YouTube app,
-  open the video in the browser where you installed Musicless.
+Measured on this machine (Node 22, Chrome 158, no CI):
 
-## Privacy
+| Claim | Result | How |
+|---|---|---|
+| Build reproduces exactly | Yes | Spleeter model `sha256 3dc5eaf7…` and ONNX Runtime 1.30.0 files match the pinned hashes in `tools/dependencies.json` |
+| Unit tests | 175 pass, 0 fail, 2 skipped | `node --test tests/unit/*.test.mjs` |
+| Browser interface tests | 20 of 20 pass | `cd tests && node interface.mjs` in real Chrome 158 |
+| Loads as an unpacked extension | Yes | Loaded in Chrome 158 and driven through the real UI |
+| No network requests at runtime | Verified by inspection | The package contains no fetch/XHR/WebSocket to any remote host; the model and runtime are in-package |
 
-Musicless processes the audio already loaded by the YouTube player on your
-device. Audio is used only to remove background music during playback. It
-is not uploaded, shared, or saved as an audio file. The developer receives no
-audio, browsing history, identifiers, or usage analytics. There is no account.
+### Not verified / known limits
 
-The automatic-removal setting, and whether you have chosen **Turn on Musicless**, are
-stored in your browser's extension storage and may sync between your devices
-through your browser's sync. See the [privacy policy](https://musicless.ieasybooks.com/en/privacy).
-
-YouTube still loads the video through its own service.
+- **No published speed benchmark.** No end-to-end performance claim is made.
+  A local reference separation of a 40-second synthetic mix took ~2.5 s
+  (real-time factor ≈ 0.06) on this machine, but that is one local number, not
+  a benchmark, and it is not a promise for your device.
+- **Firefox is not fully tested here.** The Firefox package builds and its
+  manifest is validated by unit tests, but no Firefox browser was available
+  in this environment to run the browser suite.
+- **Music removal is approximate, by design and by nature.** See item 2
+  above. Some music always remains.
+- **DRM-protected audio is not processed.** Safi detects it and says so.
+- **Only YouTube is supported** (`youtube.com`, `m.youtube.com`,
+  `youtube-nocookie.com`). Broader sites are not implemented; the manifest
+  asks for nothing beyond those hosts and `storage`.
 
 ## Development
 
 ```sh
-./setup.sh          # builds the content script, model and runtime (Node.js/npm, curl, tar, python3)
-./setup.sh --dev    # also installs the test tools (npm, a Python venv)
+./setup.sh          # builds the content script, the model and the runtime
+./setup.sh --dev    # also installs the test tools
+npm run build       # rebuild extension/content.bundle.js after editing modules
+node tools/brand.mjs  # regenerate icons and logo lockups
 ```
 
 Then load the `extension` folder as an unpacked extension. The model and the
-runtime are built from pinned, checksum-verified downloads and are not
-committed. Do not commit `extension/model/` or `extension/vendor/`.
+ONNX Runtime files are downloaded from pinned URLs and checked against
+pinned SHA-256 values; they are not committed.
 
-After editing the content-script modules, run `npm run build` before reloading
-the extension. Packaging rebuilds the content script automatically.
-
-- [Landing page: local preview](landing/README.md) and [automated Cloudflare deployment](docs/web-deployment.md)
 - [Testing](docs/testing.md)
-- [Releasing](docs/release.md) and the [store listing](docs/store-listing.md)
-- [How it works](docs/how-it-works.md) and [where to make a change](docs/how-it-works.md#where-to-make-a-change)
-- [Contributing](CONTRIBUTING.md)
-- [Security](SECURITY.md)
-- [Changelog](CHANGELOG.md)
+- [Try it by hand](docs/MANUAL-TESTING.md)
+- [How it works](docs/how-it-works.md)
+- [Packaging and release](docs/release.md)
+- [Permissions, and why each one exists](docs/PERMISSIONS.md)
+- [Credits and licensing](docs/CREDITS.md)
+- [Translations](docs/translations.md)
 
-## License
+## License and credit
 
-MIT. See [LICENSE](LICENSE). Third-party notices are in
-[extension/THIRD_PARTY_NOTICES.txt](extension/THIRD_PARTY_NOTICES.txt): the
-Spleeter model (Deezer, MIT), ONNX Runtime Web (Microsoft, MIT),
-SoundTouchJS (MPL-2.0) and the Alexandria typeface (OFL-1.1).
+MIT. See [LICENSE](LICENSE) and [extension/THIRD_PARTY_NOTICES.txt](extension/THIRD_PARTY_NOTICES.txt).
+
+Safi is a rebranded derivative of
+[Musicless](https://github.com/ieasybooks/musicless) by الكتب المُيسّرة
+(MIT), which is itself derived from `nomusic`. The upstream copyright notice
+is preserved in [LICENSE](LICENSE) and in the extension's own license file.
+The separation model is Deezer's Spleeter (MIT); inference is ONNX Runtime Web
+(Microsoft, MIT); time-stretching is SoundTouchJS (MPL-2.0, unmodified). Full
+detail in [docs/CREDITS.md](docs/CREDITS.md).
+
+The Safi name, the aperture mark and all artwork here are original to this
+project and are not derived from the upstream brand.
+
+---
+
+<a id="العربية"></a>
+
+## العربية
+
+**صافي** إضافة متصفح مجانية تُبقي الأصوات وتُسكت الموسيقى في فيديوهات
+YouTube. تعمل بالكامل على جهازك: لا حساب، ولا خادم، ولا قياسات، ولا طلبات
+شبكة.
+
+### ما تفعله
+
+1. **تُسكت الصوت الموسيقي وحده.** عندما يكون الصوت موسيقى بلا كلام ذي معنى —
+   فيديوهات التصنيف الموسيقي في YouTube، أو إعلان يبدأ قبل فيديوك — يُكتم.
+   ويبقى الكلام والحوار والغناء كما هو.
+2. **تُخفّف الموسيقى في الصوت المختلط.** عندما يشترك الكلام والموسيقى في المسار
+   نفسه، تُطبّق «صافي» مرشّح حضور صوتي: قطع الترددات المنخفضة تحت نطاق الصوت
+   البشري، ورفع لطيف لحضور الكلام، وطرح القناة الوسطى اختياريًا (فالموسيقى
+   غالبًا في المنتصف في المحتوى المجسَّم). هذا يجعل الموسيقى **أقل حضورًا**،
+   و**لا يمكنه إزالتها تمامًا**. وتقول «صافي» ذلك في واجهتها بدلًا من أن تعد
+   بالصمت الكامل. وأفضل نتيجة على السماعات مع محتوى مجسَّم.
+
+لا تحفظ شيئًا ولا تسجّله ولا تُنزّله ولا تُصدّره، ولا تتجاوز الحماية من النسخ:
+الصوت المحمي يُكتشف ويُبلَّغ عنه، ولا تُعالجه.
+
+### التثبيت (محليًا، بلا متجر)
+
+1. نزّل `dist/safi-0.1.0.zip` و`dist/SHA256SUMS` معًا.
+2. تحقّق: `sha256sum -c --ignore-missing SHA256SUMS`.
+3. فُكّ الضغط، ثم افتح `chrome://extensions` وفعّل **وضع المطوّر**، واضغط
+   **Load unpacked** واختر المجلد.
+4. أعد تحميل أي تبويب YouTube كان مفتوحًا.
+5. في أول تشغيل اختر **تفعيل «صافي»**. وقبل ذلك لا تُعالج أي صوت.
+
+**Firefox**: نزّل `safi-0.1.0-firefox.zip`، وافتح
+`about:debugging#/runtime/this-firefox`، واختر **Load Temporary Add-on**،
+ثم اختر الملف المضغوط.
+
+### التحقق والحدود
+
+| ما تحقّق | النتيجة |
+|---|---|
+| إعادة البناء مطابقة | نعم — تجزئات النموذج والمحرّك مطابقة للقيم المثبَّتة |
+| اختبارات الوحدة | 175 ناجحًا، 0 فاشل، 2 متجاوز |
+| اختبارات الواجهة في متصفح حقيقي | 20 من 20 في Chrome 158 |
+| لا طلبات شبكة أثناء التشغيل | مؤكَّد بالفحص: النموذج والمحرّك داخل الحزمة |
+
+**لم يتحقّق:** لا يوجد قياس سرعة منشور (رقم محلي واحد لا يُعدّ مقياسًا)؛
+Firefox لم يُختبر في متصفح هنا؛ إزالة الموسيقى تقريبية بطبيعتها؛ الصوت المحمي
+من النسخ لا يُعالج؛ والمواقع المدعومة هي YouTube فقط.
+
+### الترخيص
+
+MIT. راجع [LICENSE](LICENSE) و[docs/CREDITS.md](docs/CREDITS.md).
+«صافي» نسخة مُعاد تسميتها من [Musicless](https://github.com/ieasybooks/musicless)
+لـ«الكتب المُيسّرة» (MIT)، وحقوقها الأصلية محفوظة في ملف الترخيص.

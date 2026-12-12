@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 // What the page-world capture keeps, for the tests (the release has no way to
 // read it). `media` counts kept audio other than format headers.
-const CAPTURE_DEBUG = `window.__musiclessCaptureDebug = () => [...streams].map(([id, s]) => ({ id, url: s.url,
+const CAPTURE_DEBUG = `window.__safiCaptureDebug = () => [...streams].map(([id, s]) => ({ id, url: s.url,
   buffers: [...s.buffers.values()], bytes: s.bytes, stored: s.log.length, subscribed: s.subscribed, dropped: !!s.dropped,
   missed: !!s.missed, media: s.log.reduce((sum, e) => sum + (e.kind === "append" && !e.header ? e.bytes.length : 0), 0), consented }));\n`;
 
@@ -21,19 +21,19 @@ Session.prototype.startSource = function () {
   });
 };
 window.addEventListener("message", (event) => {
-  if (event.source !== window || event.data?.musicless !== "debug") return;
+  if (event.source !== window || event.data?.safi !== "debug") return;
   const sessions = [...controllers.values()].map((controller) => controller.session);
   const session = sessions.find((s) => s.attached) ?? sessions.find((s) => s.on) ?? sessions[0];
   let reply = null;
   if (event.data.type === "dump") reply = session?.recorder?.dump(event.data.seconds ?? 20) ?? null;
   else if (event.data.type === "state") reply = session ? session.snapshot() : null;
   else if (event.data.type === "sessions") reply = sessions.map((s) => s.snapshot());
-  window.postMessage({ musicless: "debug-reply", id: event.data.id, reply }, "*");
+  window.postMessage({ safi: "debug-reply", id: event.data.id, reply }, "*");
 });
 `;
 
 // In Firefox, everything a copy sends to the speakers passes one gain per
-// AudioContext, which the page can reach (window.__musiclessOutlets) even
+// AudioContext, which the page can reach (window.__safiOutlets) even
 // after Firefox has stopped that copy: the tests listen for a stopped copy's
 // sound. Chrome's graph stays as it is.
 const AUDIO_DEBUG = `
@@ -47,8 +47,8 @@ function outletForTests(ctx) {
     outlet.connect(ctx.destination);
     outletsForTests.set(ctx, outlet);
     const page = window.wrappedJSObject;
-    page.__musiclessOutlets ??= cloneInto([], window);
-    page.__musiclessOutlets.push(outlet);
+    page.__safiOutlets ??= cloneInto([], window);
+    page.__safiOutlets.push(outlet);
   }
   return outlet;
 }

@@ -1,4 +1,4 @@
-// Firefox's manifest for Musicless: Chrome's, with what Firefox needs instead.
+// Firefox's manifest for Safi: Chrome's, with what Firefox needs instead.
 // scripts/package.sh writes it into the Firefox zip, and the browser tests
 // install the extension with it in Firefox.
 //
@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const GECKO_ID = "musicless@ieasybooks";
+export const GECKO_ID = "safi@deutche042";
 
 export function firefoxManifest(chrome) {
   const firefox = {};
@@ -20,11 +20,15 @@ export function firefoxManifest(chrome) {
     if (key === "minimum_chrome_version") continue;
     firefox[key] = key === "background" ? { scripts: [value.service_worker], type: value.type } : value;
   }
-  firefox.browser_specific_settings = { gecko: {
+  const gecko = {
     id: GECKO_ID,
-    strict_min_version: "153.0",
+    strict_min_version: "128.0",
     data_collection_permissions: { required: ["none"] },
-  }, gecko_android: {} };
+  };
+  // Only a real hosted release points Firefox at an update manifest.
+  const base = (process.env.SAFI_UPDATE_BASE || "").replace(/\/$/, "");
+  if (base) gecko.update_url = `${base}/updates.json`;
+  firefox.browser_specific_settings = { gecko, gecko_android: {} };
   return firefox;
 }
 

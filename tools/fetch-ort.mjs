@@ -20,7 +20,7 @@ export async function copyOrt(destination, { preferLocal = true } = {}) {
     for (const file of files) await cp(new URL(file, local), join(destination, file));
     return;
   }
-  const work = await mkdtemp(join(tmpdir(), 'musicless-ort-'));
+  const work = await mkdtemp(join(tmpdir(), 'safi-ort-'));
   try {
     const response = await fetch(`https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-${pins.ort_version}.tgz`);
     if (!response.ok) throw new Error(`ORT download failed: ${response.status}`);

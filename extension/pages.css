@@ -52,7 +52,7 @@ body {
   line-height: 22px;
 }
 /* Arabic titles are set in Alexandria, the face the Arabic logo is drawn
-   from: headings and the steps' titles. It is the one font Musicless ships,
+   from: headings and the steps' titles. It is the one font Safi ships,
    cut to its Arabic letters (OFL, THIRD_PARTY_NOTICES.txt).
    Latin words keep the system's faces, as in English, and size-adjust brings
    its letters to the size of the system's Arabic. */
@@ -122,22 +122,32 @@ h1:focus-visible {
   padding: min(16vh, 120px) min(2.5vw, 24px) 48px;
   text-align: center;
 }
-/* The setup page alone starts with the whole note; turning it on reveals
-   the two supplied broken pieces. Hide it until the stored state is known. */
+/* The setup page shows the Safi mark dimmed, as if resting; turning it on
+   brings the voice bars up one after another. Hidden until the stored state
+   is known, so the animation never plays on the wrong state. */
 .welcome .brand {
   display: block;
   width: 64px;
   height: 64px;
   margin: 0 auto 28px;
 }
-.brand .top { transform-box: view-box; transform-origin: 0 0; transform: translate(41.02px, 42.84px) rotate(0deg) translate(-41.02px, -42.84px); }
-.brand .whole-note { opacity: 0; }
-.brand.intact .whole-note { opacity: 1; }
-.brand.intact .piece { opacity: 0; }
-.brand.intact .top { transform: translate(39.44px, 54.96px) rotate(-16deg) translate(-41.02px, -42.84px); }
+.brand .bar { transform-box: fill-box; transform-origin: 50% 100%; }
+/* "intact" is the off state: the bars rest dim until the user turns Safi on. */
+.brand.intact .bar { opacity: 0.28; }
 @media (prefers-reduced-motion: no-preference) {
-  .brand:not(.intact) .whole-note, .brand:not(.intact) .piece { transition: opacity 0s 140ms; }
-  .brand:not(.intact) .top { transition: opacity 0s 140ms, transform 560ms cubic-bezier(.23, 1, .32, 1) 140ms; }
+  .brand .bar { transition: opacity 240ms ease-out; }
+  .brand:not(.intact) .b1 { transition-delay: 0ms; }
+  .brand:not(.intact) .b2 { transition-delay: 90ms; }
+  .brand:not(.intact) .b3 { transition-delay: 180ms; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.celebrate .bar { animation: safi-rise 520ms cubic-bezier(.23, 1, .32, 1) both; }
+  main.celebrate .b2 { animation-delay: 70ms; }
+  main.celebrate .b3 { animation-delay: 140ms; }
+}
+@keyframes safi-rise {
+  from { transform: scaleY(0.45); }
+  to { transform: scaleY(1); }
 }
 /* Both states in one place; each flows on its own, so the heading stays put
    and the button follows its own text. */
@@ -210,7 +220,7 @@ h1:focus-visible {
 @media (prefers-color-scheme: dark) {
   .popup { --bg: #28292c; } /* a popup floats a step above the page */
 }
-/* Before the first run: the disclosure and "Turn on Musicless", as on the first-run page. */
+/* Before the first run: the disclosure and "Turn on Safi", as on the first-run page. */
 .popup #consent { padding: 16px var(--gutter); }
 .popup h1 { margin: 0 0 4px; font-size: 16px; line-height: 24px; font-weight: 500; }
 [lang="ar"] .popup h1 { font-size: 17px; line-height: 28px; }
@@ -299,3 +309,63 @@ input.switch:checked::after { inset-inline-start: 16px; background: var(--on-acc
 @media (prefers-reduced-motion: reduce) {
   input.switch, input.switch::after { transition: none; }
 }
+
+/* ---- document pages (privacy, help): a readable column, both languages ---- */
+.doc main {
+  box-sizing: border-box;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 40px min(5vw, 24px) 64px;
+}
+.doc section + section {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--divider);
+}
+.doc h1 { font-size: 26px; line-height: 34px; margin-bottom: 16px; }
+.doc h2 { font-size: 15px; font-weight: 600; line-height: 22px; margin: 24px 0 6px; }
+.doc p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 22px; }
+.doc p strong { color: var(--text); }
+.doc ul { margin: 0 0 12px; padding-inline-start: 20px; color: var(--muted); font-size: 14px; line-height: 22px; }
+.doc li { margin-bottom: 4px; }
+[lang="ar"] .doc { font-size: 15px; line-height: 24px; }
+[lang="ar"] .doc h1 { font-size: 28px; line-height: 40px; }
+[lang="ar"] .doc h2 { font-size: 16px; line-height: 26px; }
+[lang="ar"] .doc p, [lang="ar"] .doc ul { font-size: 15px; line-height: 25px; }
+
+/* Optional sites (experimental). */
+.popup .sites-heading {
+  margin: 12px 0 2px;
+  padding: 12px var(--gutter) 0;
+  border-top: 1px solid var(--divider);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: none;
+}
+.popup #sites .hint { margin: 0; padding: 0 var(--gutter) 10px; }
+.popup .site-list { list-style: none; margin: 0; padding: 0; }
+.popup .site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--gutter);
+  border-top: 1px solid var(--divider);
+}
+.popup .site-row:first-child { border-top: 0; }
+.popup .site-name { font-size: 13px; color: var(--text); }
+.popup .site-toggle {
+  min-height: 28px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.popup .site-toggle[data-on="true"] { background: var(--accent, #2f8f74); color: #fff; border-color: transparent; }

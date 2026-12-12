@@ -1,12 +1,9 @@
 {
-  "name": "musicless-build",
+  "name": "safi-build",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node tools/build-content.mjs",
-    "build:landing": "node landing/build.mjs",
-    "preview:landing": "node landing/serve.mjs",
-    "test:landing": "node tests/landing.mjs"
+    "build": "node tools/build-content.mjs"
   },
   "devDependencies": {
     "@mediabunny/aac-encoder": "1.66.2",

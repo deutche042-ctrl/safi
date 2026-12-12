@@ -11,8 +11,8 @@ The first form writes, from a video file or from generated audio and video
   <out>/muxed/, <out>/muxed-gap/       one fragmented MP4 with both tracks, appended in byte
                                       slices like a progressive player
   <out>/drm/                           ClearKey-encrypted audio (Common Encryption), which
-                                      Musicless must refuse to process
-  <out>/progressive.mp4                a plain file Musicless cannot capture
+                                      Safi must refuse to process
+  <out>/progressive.mp4                a plain file Safi cannot capture
 The second form writes a long audio-only WebM/Opus stream (default 25 minutes)
 for the capture memory tests.
 """

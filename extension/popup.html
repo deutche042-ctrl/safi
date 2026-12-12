@@ -4,17 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title data-i18n="extension_name">Musicless</title>
+    <title data-i18n="extension_name">Safi</title>
     <link rel="stylesheet" href="pages.css" />
   </head>
   <body class="popup">
     <header class="popup-header">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="icons/musicless-logo-paper.svg" />
-        <img src="icons/musicless-logo-ink.svg" alt="Musicless" height="26" />
+        <source media="(prefers-color-scheme: dark)" srcset="icons/safi-logo-paper.svg" />
+        <img src="icons/safi-logo-ink.svg" alt="Safi" height="26" />
       </picture>
     </header>
-    <!-- Until the user turns Musicless on: the disclosure and its one action, as
+    <!-- Until the user turns Safi on: the disclosure and its one action, as
          on the first-run page. -->
     <section id="consent" hidden>
       <h1 data-i18n="setup_heading"></h1>
@@ -32,7 +32,14 @@
       <p class="hint" id="done" role="status" data-i18n="done_text" hidden></p>
     </section>
 
-    <a class="row" id="help" href="https://github.com/ieasybooks/musicless#using-musicless" target="_blank">
+    <!-- Optional sites (experimental): grant host access per site. -->
+    <section id="sites" hidden>
+      <h2 class="sites-heading" data-i18n="multisite_heading"></h2>
+      <p class="hint" data-i18n="multisite_hint"></p>
+      <ul id="siteList" class="site-list"></ul>
+    </section>
+
+    <a class="row" id="help" href="help.html" target="_blank">
       <span data-i18n="link_help"></span>
       <svg class="external" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4.5M14 4h6v6M20 4l-8.5 8.5" /></svg>
     </a>

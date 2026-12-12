@@ -10,11 +10,8 @@
 // a crash), so a quiet worker is pinged; one that does not answer, or cannot
 // go on, is given up and its sessions start again with a new one.
 
-import { IN_SAFARI } from "./audio.js";
-
-// Shorter on Safari so a tab's dedicated model worker (~250-340 MiB) is freed
-// promptly once idle, reducing iOS Jetsam pressure when several tabs are open.
-const IDLE_MS = IN_SAFARI ? 10 * 1000 : 30 * 1000;
+// A quiet model worker is released after this long.
+const IDLE_MS = 30 * 1000;
 const CONNECT_MS = 10 * 1000; // a new worker says it is connected well within this
 const PING_MS = 2000; // a worker quiet this long is asked whether it is still there
 const SILENT_MS = 15 * 1000; // longer than the worker ever stays busy before answering
@@ -40,7 +37,7 @@ async function getEngineToken() {
 
 function handshake(frame, origin, port) {
   getEngineToken().then((token) => {
-    if (token) frame.contentWindow?.postMessage({ type: "musicless-port", token }, origin, [port]);
+    if (token) frame.contentWindow?.postMessage({ type: "safi-port", token }, origin, [port]);
   }, () => {});
 }
 
@@ -72,7 +69,7 @@ export class Engine {
     frame.setAttribute("aria-hidden", "true");
     // Vivaldi on Android throttles workers in a display:none frame, including
     // embedded players and desktop-site mode. The transparent pixel takes no taps.
-    frame.className = "musicless-engine";
+    frame.className = "safi-engine";
     const channel = new MessageChannel();
     channel.port1.onmessage = (event) => this.dispatch(event.data);
     frame.addEventListener("load", () => handshake(frame, origin, channel.port2), { once: true });

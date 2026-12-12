@@ -48,7 +48,7 @@ function render(controller) {
   if (!controller.button && session.failure) anchor(controller);
   if (!controller.button) return;
   controller.button.render();
-  if (DEBUG) controller.button.el.dataset.musiclessDebug = JSON.stringify(session.snapshot());
+  if (DEBUG) controller.button.el.dataset.safiDebug = JSON.stringify(session.snapshot());
 }
 
 // Does the video show at all? (A torn-down player or a hidden preview does not.)
@@ -121,7 +121,7 @@ function scheduleRefresh() {
   refreshTimers = [0, 150, 400, 800, 1500, 2500].map((delay) => setTimeout(refresh, delay));
 }
 
-// Firefox adds Musicless to the pages already open when it is installed,
+// Firefox adds Safi to the pages already open when it is installed,
 // enabled or updated, having stopped any earlier copy without a word to it.
 // What that copy left in the page goes first. (Chrome adds it to new pages only.)
 function clearEarlierCopy() {

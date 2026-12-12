@@ -1,6 +1,6 @@
 // Debug recording for the browser tests. Not part of the release: the test
 // harness adds it to its own copy of the extension.
-// Taps the original element audio and Musicless's output on the same clock so
+// Taps the original element audio and Safi's output on the same clock so
 // the browser tests can measure sync and leakage from what actually played.
 // The taps are AudioWorklets (recorder-tap.js), which say exactly when each
 // block was rendered in every browser.
@@ -22,12 +22,12 @@ export class Recorder {
       sink.gain.value = 0;
       sink.connect(ctx.destination);
       for (const [name, node] of [["original", original], ["output", output]]) {
-        const tap = new AudioWorkletNode(ctx, "musicless-recorder-tap");
+        const tap = new AudioWorkletNode(ctx, "safi-recorder-tap");
         tap.port.onmessage = ({ data }) => this.add(name, data.time, data.data);
         node.connect(tap);
         tap.connect(sink);
       }
-    }, (error) => console.error("musicless test recorder:", error));
+    }, (error) => console.error("safi test recorder:", error));
   }
 
   add(name, time, posted) {

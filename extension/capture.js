@@ -17,19 +17,19 @@
 // first (its errors reach the page as before), records only what the browser
 // accepted, and swallows any error of its own.
 //
-// Before the user turns Musicless on, only format headers are kept (any audio
+// Before the user turns Safi on, only format headers are kept (any audio
 // read later needs them). That holds until the content script has said so,
-// too: audio is kept only once it is known that the user turned Musicless on.
+// too: audio is kept only once it is known that the user turned Safi on.
 
 (() => {
-  if (window.__musiclessCapture) return;
-  window.__musiclessCapture = true;
+  if (window.__safiCapture) return;
+  window.__safiCapture = true;
 
-  const NS = "musicless";
+  const NS = "safi";
   const AUDIO_CODECS = /mp4a|opus/i;
-  const MOBILE_SAFARI = typeof MediaSource === "undefined" && typeof ManagedMediaSource !== "undefined";
-  const STREAM_LIMIT = MOBILE_SAFARI ? 6 * 2 ** 20 : 16 * 2 ** 20; // ~5 min on iPhone, ~14 min elsewhere
-  const TOTAL_LIMIT = MOBILE_SAFARI ? 12 * 2 ** 20 : 48 * 2 ** 20; // across all streams on the page
+  const MANAGED_ONLY = typeof MediaSource === "undefined" && typeof ManagedMediaSource !== "undefined";
+  const STREAM_LIMIT = MANAGED_ONLY ? 6 * 2 ** 20 : 16 * 2 ** 20; // ~5 min where memory is tight, ~14 min elsewhere
+  const TOTAL_LIMIT = MANAGED_ONLY ? 12 * 2 ** 20 : 48 * 2 ** 20; // across all streams on the page
   const MAX_ENTRIES = 10000; // per stream; a player's stay far below
   const MAX_STREAMS = 64;
   const MAX_HEADER = 256 * 1024; // a format header is a few kilobytes: past this, parts are media
@@ -45,7 +45,7 @@
     try {
       fn();
     } catch {
-      // Only Musicless's copy suffers: missing audio makes the session fail closed.
+      // Only Safi's copy suffers: missing audio makes the session fail closed.
     }
   };
 
@@ -297,11 +297,10 @@
     enforceTotal();
   }
 
-  // Desktop and iPad browsers expose MediaSource; iPhone Safari exposes
-  // ManagedMediaSource (and ManagedSourceBuffer) instead. In WebKit, Managed*
-  // subclasses inherit methods from MediaSource / SourceBuffer, so hook each
-  // method once on the prototype that owns it rather than wrapping inherited
-  // methods a second time.
+  // Some browsers expose ManagedMediaSource (and ManagedSourceBuffer) instead
+  // of MediaSource, and there the Managed* subclasses inherit methods from
+  // MediaSource / SourceBuffer. Hook each method once on the prototype that
+  // owns it rather than wrapping inherited methods a second time.
   const MS_CTORS = [
     typeof MediaSource !== "undefined" ? MediaSource : null,
     typeof ManagedMediaSource !== "undefined" ? ManagedMediaSource : null,
@@ -426,19 +425,19 @@
     });
   }
 
-  // Firefox stops a copy of Musicless that is removed without a word to it,
+  // Firefox stops a copy of Safi that is removed without a word to it,
   // and a video it routed falls silent with it (audio.js). In Firefox the
   // content script says from its start, and every second, that it runs. This
   // script lives on in the page. After ALIVE_TICKS of its own seconds without
-  // word, it keeps no more audio, and once a video Musicless routed (the one
-  // with a leash, audio.js) plays, or one Musicless was holding for the user
+  // word, it keeps no more audio, and once a video Safi routed (the one
+  // with a leash, audio.js) plays, or one Safi was holding for the user
   // wants to (playback-intent.js), it reloads the page there, so the video has
   // its own sound. A page could post these messages itself; it can reload
   // itself anyway.
   const ALIVE_TICKS = 5;
   let quiet = null; // seconds without word from the content script, or null before any
   let watching = null;
-  const silenced = (video) => "musiclessLeash" in video && (!video.paused || video.dataset.musiclessPlaybackHeld === "1") &&
+  const silenced = (video) => "safiLeash" in video && (!video.paused || video.dataset.safiPlaybackHeld === "1") &&
     !video.ended && !video.muted && video.volume > 0;
   function watchAlive() {
     if (quiet === null || ++quiet < ALIVE_TICKS) return;

@@ -23,7 +23,7 @@ for (const answered of [true, false]) {
     const result = debugRequest(p.frame, "state");
     if (answered) {
       const id = p.messages[0].id;
-      for (const listener of p.listeners) listener({ data: { musicless: "debug-reply", id, reply: "ready" } });
+      for (const listener of p.listeners) listener({ data: { safi: "debug-reply", id, reply: "ready" } });
     } else {
       for (const timeout of [...p.timers]) timeout();
     }

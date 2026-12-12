@@ -6,43 +6,20 @@ let context = null;
 const graphs = new WeakMap(); // media element -> its routing
 
 export const IN_FIREFOX = chrome.runtime.getURL("").startsWith("moz-extension:");
-export const IN_SAFARI = chrome.runtime.getURL("").startsWith("safari-web-extension:");
 
-// Firefox stops a copy of Musicless that is removed or updated without a word
+// Firefox stops a copy of Safi that is removed or updated without a word
 // to it, while what it set up in the page plays on (docs/how-it-works.md,
 // Browser quirks). So in Firefox all of a routed video's sound passes a gain,
 // its leash, that closes LEASH_SECONDS ahead unless the running copy renews
 // it. Each copy leaves the leash on the video in the page's world, where the
 // next copy finds it, routes the video too, and closes that leash at once,
-// and where the page's capture script sees which videos Musicless routed.
+// and where the page's capture script sees which videos Safi routed.
 const LEASH_SECONDS = 3;
 const FADE_SECONDS = 0.05;
-const LEASH_KEY = "musiclessLeash"; // capture.js reads it too
-
-function ensureAudioSession() {
-  // On iOS Safari, keep Web Audio playing even when the hardware silent
-  // switch is on or the video element is momentarily held.
-  if (!IN_SAFARI || !("audioSession" in navigator) || navigator.audioSession.type === "playback") return;
-  try {
-    navigator.audioSession.type = "playback";
-  } catch {
-    // Ignore if the browser disallows changing the audio session type.
-  }
-}
-
-function bindSafariOutput(graph, ctx) {
-  const level = graph.output ? graph.output.gain.value : 1;
-  graph.output?.disconnect();
-  const output = ctx.createGain();
-  output.gain.value = level;
-  output.connect(ctx.destination);
-  graph.ctx = ctx;
-  graph.output = output;
-}
+const LEASH_KEY = "safiLeash"; // capture.js reads it too
 
 export function audioContext() {
   if (!context) {
-    ensureAudioSession();
     context = new AudioContext({ latencyHint: "playback" });
     for (const type of ["pointerdown", "keydown", "touchend"]) {
       window.addEventListener(type, resumeAudio, { capture: true, passive: true });
@@ -51,91 +28,31 @@ export function audioContext() {
   return context;
 }
 
-// On iOS Safari, switching away to another tab that plays audio can leave this
-// tab's AudioContext interrupted or silently detached from CoreAudio even after
-// resume(). Because Safari skips createMediaElementSource(), we can close the
-// stale AudioContext and rebind every routed video's output gain to a fresh one.
-export function refreshSafariAudio() {
-  if (!IN_SAFARI || !context) return context;
-  ensureAudioSession();
-  let next;
-  try {
-    next = new AudioContext({ latencyHint: "playback" });
-  } catch {
-    return context;
-  }
-  const previous = context;
-  context = next;
-  for (const video of document.querySelectorAll("video")) {
-    const graph = graphs.get(video);
-    if (graph) bindSafariOutput(graph, next);
-  }
-  previous.close().catch(() => {});
-  next.resume().catch(() => {});
-  return next;
-}
-
-// Logical user mute state: in Safari, native video.muted stays true while
-// Musicless silences original audio, so safari-silence.js mirrors the user's
-// mute state to dataset.musiclessUserMuted.
+// Logical user mute state of the page's own element.
 export function isMuted(video) {
-  if (IN_SAFARI && video.dataset.musiclessUserMuted !== undefined) {
-    return video.dataset.musiclessUserMuted === "1";
-  }
   return video.muted;
 }
 
 export function setOriginalAudible(graph, audible) {
   if (!graph) return;
-  if (graph.original) {
-    graph.original.gain.value = audible ? 1 : 0;
-    return;
-  }
-  // Safari native silence: the content script runs in the isolated world, so
-  // setting video.muted drives the real native mute state directly (even on a
-  // detached element) while safari-silence.js shadows video.muted for the page.
-  const { video } = graph;
-  if (!audible) {
-    if (!graph.silenced) {
-      video.dataset.musiclessUserMuted ??= video.muted ? "1" : "0";
-      graph.silenced = true;
-    }
-    video.dataset.musiclessNativeSilence = "1";
-    if (!video.muted) video.muted = true;
-  } else if (graph.silenced) {
-    const userMuted = video.dataset.musiclessUserMuted === "1";
-    delete video.dataset.musiclessNativeSilence;
-    delete video.dataset.musiclessUserMuted;
-    video.muted = userMuted;
-    graph.silenced = false;
-  }
+  graph.original.gain.value = audible ? 1 : 0;
 }
 
 export function originalGain(graph) {
-  if (!graph) return null;
-  return graph.original ? graph.original.gain.value : (graph.silenced ? 0 : 1);
+  return graph ? graph.original.gain.value : null;
 }
 
-// Safari routing has no createMediaElementSource(), so a disposed video's
-// route can be cleanly undone and released from the cache.
+// Bring a disposed video's sound back and drop its routing.
 export function releaseRoute(video) {
   const graph = graphs.get(video);
   if (!graph) return;
   setOriginalAudible(graph, true);
-  if (!IN_SAFARI) return;
-  graph.output.disconnect();
-  graphs.delete(video);
 }
 
 // Suspended (no gesture yet) or interrupted (another app took the audio device).
 export function resumeAudio() {
   if (!context) return;
-  if (IN_SAFARI && context.state === "interrupted") {
-    const previous = context;
-    if (refreshSafariAudio() !== previous) return;
-  }
   if (context.state === "suspended" || context.state === "interrupted") {
-    ensureAudioSession();
     context.resume().catch(() => {});
   }
 }
@@ -143,23 +60,10 @@ export function resumeAudio() {
 // Route a media element through Web Audio: its own track goes through
 // `original` (muted to silence it) and separated audio plays through `output`.
 // The page's volume and mute still apply to the element; `output` follows them.
-//
-// In Safari, WebKit's MediaSource / ManagedMediaSource pipeline ignores
-// createMediaElementSource(), so we skip it and silence the element natively
-// while safari-silence.js shadows `muted` in the page world.
 export function routeElement(video) {
   let graph = graphs.get(video);
-  if (graph) {
-    if (IN_SAFARI && graph.ctx !== context) bindSafariOutput(graph, audioContext());
-    return graph;
-  }
+  if (graph) return graph;
   const ctx = audioContext();
-  if (IN_SAFARI) {
-    graph = { ctx, video, element: null, original: null, output: null, leash: null, silenced: false };
-    bindSafariOutput(graph, ctx);
-    graphs.set(video, graph);
-    return graph;
-  }
   const element = ctx.createMediaElementSource(video);
   const original = ctx.createGain();
   const output = ctx.createGain();
@@ -183,9 +87,9 @@ export function routeElement(video) {
   return graph;
 }
 
-// Firefox: route a video an earlier copy of Musicless routed, so its sound
+// Firefox: route a video an earlier copy of Safi routed, so its sound
 // carries on through this copy, and close that copy's leash. Its own sound
-// plays until Musicless is turned on for it.
+// plays until Safi is turned on for it.
 export function adopt(video) {
   const earlier = !graphs.has(video) && leashLeftOn(video);
   if (!earlier) return;
@@ -202,7 +106,7 @@ export function adopt(video) {
 }
 
 // Firefox: renew the leash of each video this copy routed, whether or not
-// Musicless is on for it.
+// Safi is on for it.
 export function renewLeashes() {
   for (const video of document.querySelectorAll("video")) {
     const graph = graphs.get(video);
@@ -227,7 +131,7 @@ function leaveLeash(video, leash) {
     Object.defineProperty(video.wrappedJSObject, LEASH_KEY, { value: leash, configurable: true });
   } catch {
     // A later copy then leaves the video alone: it falls silent once this copy
-    // stops, until Musicless is turned on for it.
+    // stops, until Safi is turned on for it.
   }
 }
 

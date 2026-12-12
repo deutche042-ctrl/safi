@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Safi</string>
+    <string name="tagline">Remove the music, keep the voices</string>
+    <string name="intro">Open a video or audio file, and Safi saves a copy with the background music removed — the voices stay. Everything runs on this device; nothing is uploaded.</string>
+    <string name="pick">Choose a file</string>
+    <string name="working">Removing music…</string>
+    <string name="saved">Saved</string>
+    <string name="play">Play result</string>
+    <string name="again">Choose another file</string>
+    <string name="cancel">Cancel</string>
+    <string name="done_title">Saved with the music removed</string>
+    <string name="notif_channel">Music removal</string>
+    <string name="notif_title">Safi is removing music</string>
+    <string name="hot_phone">This can make the phone warm while it works. You can lock the screen; it keeps going.</string>
+    <string name="err_generic">Something went wrong. Try another file.</string>
+    <string name="privacy_note">Audio never leaves the phone. The model runs locally.</string>
+    <string name="live_title">Live — any app</string>
+    <string name="live_intro">Play a video or music in any app (YouTube, TikTok, Facebook, a browser…) and tap Start. Safi listens to the phone\u2019s sound and plays it back with the music removed. It works only on apps that allow capture; DRM apps such as Spotify and Netflix stay silent.</string>
+    <string name="live_start">Start live</string>
+    <string name="live_stop">Stop</string>
+    <string name="live_running">Listening… the clean sound lags the original by a few seconds.</string>
+    <string name="live_stopped">Live stopped.</string>
+    <string name="live_needs_overlay">Allow Safi to show its bubble over other apps.</string>
+    <string name="live_needs_audio">Safi needs permission to record audio.</string>
+    <string name="live_unsupported">Live mode needs Android 10 or newer.</string>
+    <string name="file_title">A file</string>
+    <string name="notif_live_title">Safi is listening</string>
+    <string name="notif_live_text">Music is being removed from the phone\u2019s sound</string>
+    <string name="notif_channel_live">Live listening</string>
+    <string name="bubble_live">\u25cf Safi — removing music</string>
+</resources>

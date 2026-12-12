@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Safi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#12332c</item>
+        <item name="android:windowBackground">#f3ecdd</item>
+    </style>
+</resources>

@@ -6,14 +6,14 @@ import { t } from "./i18n.js";
 // page (reload), or nothing more than Play original sound (null).
 const policies = {
   // Failures that no retry and no reload can help: the video's own sound
-  // (locked, or in a format Musicless cannot read), or a player whose sound it
+  // (locked, or in a format Safi cannot read), or a player whose sound it
   // cannot reach.
   protected: { action: null },
   codec: { action: null },
   source: { action: null },
   // Failures only a fresh page can help.
-  // A video whose audio went by before Musicless was turned on did not fail:
-  // the dialog says that Musicless is on, and that a reload will do.
+  // A video whose audio went by before Safi was turned on did not fail:
+  // the dialog says that Safi is on, and that a reload will do.
   missed: { action: "reload", title: "done_heading" },
   uncaptured: { action: "reload" },
   engine: { action: "reload" },

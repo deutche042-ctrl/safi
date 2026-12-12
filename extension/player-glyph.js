@@ -1,11 +1,11 @@
 // The player glyph, on YouTube's 24 px grid and in its 2-unit weight: a note
 // (round head, straight stem, square flag), plain while the music plays; struck
-// through while Musicless removes it, the strike a little above the diagonal so
+// through while Safi removes it, the strike a little above the diagonal so
 // it clears the head, cutting a gap 1.2 units above it and 0.7 below, as
 // Material's "off" icons do (CUT is the strike moved to the gap's centre, and
-// CUT_WIDTH = 2 + 1.2 + 0.7); and a dot at the bottom right while Musicless
+// CUT_WIDTH = 2 + 1.2 + 0.7); and a dot at the bottom right while Safi
 // waits for the user. button.js draws the player's control from it, and
-// tools/icons.mjs the glyphs in the setup and popup text. Musicless's brand
+// tools/icons.mjs the glyphs in the setup and popup text. Safi's brand
 // mark is separate artwork.
 export const NOTE = [
   ["circle", { cx: 9.2, cy: 17.9, r: 4.2 }],

@@ -37,3 +37,25 @@ __pycache__/
 
 # Small synthetic media used by the unit tests
 !tests/unit/fixtures/*
+
+# Release artifacts: published as GitHub Release assets, never committed
+release-bundle/
+site/downloads/*.zip
+site/downloads/*.apk
+site/downloads/*.xpi
+
+# Android build outputs and machine-specific paths
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/spleeter-2stems.onnx
+
+# Tooling and screenshots kept out of the repo
+.tools/
+.shots/
+.mockups/
+
+# Promo videos are small enough to ship with the site
+tests/.work/
+!videos/*.mp4
+!site/videos/*.mp4

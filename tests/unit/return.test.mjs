@@ -65,10 +65,9 @@ test("setup remembers the requesting frame and document as well as its tab", asy
   assert.deepEqual(stored, { videoTab: { id: 7, frameId: 12, documentId: "source-document" } });
 });
 
-test("welcome Back sends only documentId on Safari and both frameId and documentId elsewhere", async () => {
+test("welcome Back sends both frameId and documentId", async () => {
   for (const [base, expected] of [
     ["chrome-extension://test/", { frameId: 12, documentId: "doc-1" }],
-    ["safari-web-extension://test/", { documentId: "doc-1" }],
   ]) {
     const sent = [];
     const clickHandlers = {};

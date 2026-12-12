@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      MUSICLESS_TEST_DIR: ${{ github.workspace }}/tests/.work
+      SAFI_TEST_DIR: ${{ github.workspace }}/tests/.work
       # The runner's AppArmor profile blocks Chrome's sandbox.
-      MUSICLESS_NO_SANDBOX: "1"
+      SAFI_NO_SANDBOX: "1"
       CHROME: /usr/bin/google-chrome
     outputs:
       sha256: ${{ steps.package.outputs.sha256 }}
@@ -47,8 +47,8 @@ jobs:
 
       - name: Build synthetic test media
         run: |
-          tests/.venv/bin/python tests/build_media.py synthetic "$MUSICLESS_TEST_DIR/media/synth" 240
-          tests/.venv/bin/python tests/build_media.py long "$MUSICLESS_TEST_DIR/media/long" 25
+          tests/.venv/bin/python tests/build_media.py synthetic "$SAFI_TEST_DIR/media/synth" 240
+          tests/.venv/bin/python tests/build_media.py long "$SAFI_TEST_DIR/media/long" 25
 
       - name: Package
         id: package
@@ -57,21 +57,21 @@ jobs:
         run: |
           ./scripts/package.sh
           version=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
-          echo "sha256=$(sha256sum "dist/musicless-$version.zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          echo "sha256_firefox=$(sha256sum "dist/musicless-$version-firefox.zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          unzip -q "dist/musicless-$version.zip" -d "$RUNNER_TEMP/musicless"
+          echo "sha256=$(sha256sum "dist/safi-$version.zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "sha256_firefox=$(sha256sum "dist/safi-$version-firefox.zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          unzip -q "dist/safi-$version.zip" -d "$RUNNER_TEMP/safi"
 
       - name: Local interface checks of the package
         working-directory: tests
-        run: MUSICLESS_EXTENSION="$RUNNER_TEMP/musicless" node interface.mjs
+        run: SAFI_EXTENSION="$RUNNER_TEMP/safi" node interface.mjs
 
       - name: Browser tests of the package on local Media Source pages
         working-directory: tests
-        run: MUSICLESS_EXTENSION="$RUNNER_TEMP/musicless" MEDIA_SET=synth node local.mjs
+        run: SAFI_EXTENSION="$RUNNER_TEMP/safi" MEDIA_SET=synth node local.mjs
 
       - name: Memory while separating and after
         working-directory: tests
-        run: MUSICLESS_EXTENSION="$RUNNER_TEMP/musicless" MEDIA_SET=synth node memory.mjs
+        run: SAFI_EXTENSION="$RUNNER_TEMP/safi" MEDIA_SET=synth node memory.mjs
 
   # Builds the zips again, apart from the test tools, and attests them only if
   # they are the zips the test job built.
@@ -105,17 +105,17 @@ jobs:
           ./scripts/package.sh
           version=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
           cd dist
-          sha256sum "musicless-$version.zip" "musicless-$version-firefox.zip" > SHA256SUMS
+          sha256sum "safi-$version.zip" "safi-$version-firefox.zip" > SHA256SUMS
           cat SHA256SUMS
-          test "$(sha256sum "musicless-$version.zip" | cut -d ' ' -f 1)" = "$TESTED"
-          test "$(sha256sum "musicless-$version-firefox.zip" | cut -d ' ' -f 1)" = "$TESTED_FIREFOX"
+          test "$(sha256sum "safi-$version.zip" | cut -d ' ' -f 1)" = "$TESTED"
+          test "$(sha256sum "safi-$version-firefox.zip" | cut -d ' ' -f 1)" = "$TESTED_FIREFOX"
 
       - name: Attest the zips and the checksum file
         id: attest
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
-            dist/musicless-*.zip
+            dist/safi-*.zip
             dist/SHA256SUMS
 
       - name: Release notes and attestation bundle
@@ -125,7 +125,7 @@ jobs:
         run: |
           version=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
           test "$GITHUB_REF_NAME" = "v$version"
-          cp "$BUNDLE" "dist/musicless-${version}.attestation.json"
+          cp "$BUNDLE" "dist/safi-${version}.attestation.json"
           VERSION="$version" python3 - <<'PY'
           import os
           from pathlib import Path
@@ -140,8 +140,8 @@ jobs:
               "## Verify",
               "",
               "    sha256sum -c SHA256SUMS",
-              f"    gh attestation verify musicless-{version}.zip --repo ieasybooks/musicless",
-              f"    gh attestation verify musicless-{version}-firefox.zip --repo ieasybooks/musicless",
+              f"    gh attestation verify safi-{version}.zip --repo OWNER/safi",
+              f"    gh attestation verify safi-{version}-firefox.zip --repo OWNER/safi",
               "",
           ])
           notes = body + "\n" + verify
@@ -160,7 +160,7 @@ jobs:
             --draft \
             --title "$GITHUB_REF_NAME" \
             --notes-file dist/release-notes.md \
-            "dist/musicless-${version}.zip" \
-            "dist/musicless-${version}-firefox.zip" \
+            "dist/safi-${version}.zip" \
+            "dist/safi-${version}-firefox.zip" \
             dist/SHA256SUMS \
-            "dist/musicless-${version}.attestation.json"
+            "dist/safi-${version}.attestation.json"

@@ -12,7 +12,7 @@
 // the device's rate fall where they fade out.
 //
 // Import only the WSOLA implementation; the package index also pulls in a rate
-// transposer that Musicless does not use.
+// transposer that Safi does not use.
 import Stretch from "./third_party/soundtouch/Stretch.js";
 
 // WSOLA time-stretch tuning for speech/vocals. sequence/seek/overlap in ms.

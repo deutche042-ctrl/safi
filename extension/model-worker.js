@@ -35,5 +35,5 @@ self.onconnect = (event) => {
   event.ports[0].onmessage = onClient;
 };
 
-// Dedicated-worker entrypoint for Safari (separator.js).
+// Plain-worker entrypoint: falls back to onmessage where onconnect is absent.
 self.onmessage = onClient;

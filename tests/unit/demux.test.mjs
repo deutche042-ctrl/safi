@@ -136,9 +136,13 @@ test("fragmented MP4: an edit list's priming is trimmed, an empty edit (version 
 
 // Parses in a context of its own that is stopped after a second, so a parser
 // that loops over a malformed count fails the test instead of hanging it.
-const DEMUX = readFileSync(new URL("../../extension/demux.js", import.meta.url), "utf8").replace(/^export /gm, "");
+// The source's own imports come from the module it shares with progressive.js.
+const SAMPLES = readFileSync(new URL("../../extension/mp4-samples.js", import.meta.url), "utf8").replace(/^export /gm, "");
+const DEMUX = readFileSync(new URL("../../extension/demux.js", import.meta.url), "utf8")
+  .replace(/^export /gm, "").replace(/^import .*$/gm, "");
 function parseWithin(mime, bytes) {
   const context = vm.createContext({ mime, bytes, Uint8Array, DataView, TextDecoder });
+  vm.runInContext(SAMPLES, context);
   vm.runInContext(DEMUX, context);
   return vm.runInContext("createDemuxer(mime).push(bytes).length", context, { timeout: 1000 });
 }
@@ -183,4 +187,143 @@ test("WebM: a header with more tracks than any stream has is refused", () => {
   const tracks = [0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x16, 0x54, 0xae, 0x6b, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
   for (let i = 0; i < 100; i++) tracks.push(0xae, 0x80); // empty track entries
   assert.throws(() => createDemuxer(WEBM).push(new Uint8Array([...header, ...tracks])), /too many WebM tracks/);
+});
+
+// ---------------------------------------------------------------------------
+// A plain (non-fragmented) MP4 file: a site that plays one leaves Media Source
+// out of it, so its audio is located through its moov sample table instead.
+// ---------------------------------------------------------------------------
+
+const text = new TextEncoder();
+function cat(parts) {
+  const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+function u32(...values) {
+  const out = new Uint8Array(values.length * 4);
+  const view = new DataView(out.buffer);
+  values.forEach((value, i) => view.setUint32(i * 4, value));
+  return out;
+}
+const mp4box = (type, ...parts) => {
+  const body = cat(parts);
+  return cat([u32(8 + body.length), text.encode(type), body]);
+};
+const descriptor = (tag, payload) => cat([Uint8Array.of(tag, payload.length), payload]);
+
+// A faststart file: moov first, then one mdat holding sample sizes 10..50, in
+// two chunks (three samples, then two). `priming` adds an edit list.
+function plainMp4({ priming = 0, sampleSizes = [10, 20, 30, 40, 50] } = {}) {
+  const timescale = 44100;
+  const ftyp = mp4box("ftyp", text.encode("isom"), u32(0), text.encode("isommp41"));
+  const stsd = mp4box("stsd", u32(0, 1), mp4box("mp4a",
+    new Uint8Array(6), Uint8Array.of(0, 1), u32(0, 0), Uint8Array.of(0, 2), Uint8Array.of(0, 16),
+    u32(0), u32(44100 << 16),
+    mp4box("esds", u32(0),
+      descriptor(0x03, cat([Uint8Array.of(0, 1, 0), descriptor(0x04, cat([
+        Uint8Array.of(0x40, 0x15, 0, 0, 0), u32(0, 0), descriptor(0x05, Uint8Array.of(0x12, 0x10)),
+      ])), descriptor(0x06, Uint8Array.of(2))])),
+    )));
+  const stts = mp4box("stts", u32(0, 1, sampleSizes.length, 1024));
+  const stsc = mp4box("stsc", u32(0, 2, 1, 3, 1, 2, 2, 1));
+  const stsz = mp4box("stsz", u32(0, 0, sampleSizes.length), u32(...sampleSizes));
+  const build = (offsets) => {
+    const stco = mp4box("stco", u32(0, offsets.length), u32(...offsets));
+    const stbl = mp4box("stbl", stsd, stts, stsc, stsz, stco);
+    const edts = priming ? mp4box("edts", mp4box("elst", u32(0, 1, 0, priming, 1, 0))) : new Uint8Array(0);
+    const mdia = mp4box("mdia", mp4box("mdhd", u32(0, 0, 0, timescale, 0), Uint8Array.of(0x55, 0xc4, 0, 0)),
+      mp4box("hdlr", u32(0, 0), text.encode("soun"), u32(0, 0, 0, 0, 0)),
+      mp4box("minf", mp4box("smhd", u32(0, 0)), stbl));
+    return { moov: mp4box("moov", mp4box("trak", mp4box("tkhd", u32(0, 0, 0, 1)), edts, mdia)), stbl };
+  };
+  // The sample offsets depend on the header's own length: measure, then place.
+  const stub = build([0, 0]).moov.length;
+  const mdatStart = ftyp.length + stub + 8;
+  const firstChunk = sampleSizes.slice(0, 3).reduce((a, b) => a + b, 0);
+  const moov = build([mdatStart, mdatStart + firstChunk]).moov;
+  const samples = cat(sampleSizes.map((size, i) => new Uint8Array(size).fill(i + 1)));
+  return cat([ftyp, moov, mp4box("mdat", samples)]);
+}
+
+const readFrames = (demuxer, bytes, slices = [bytes.length], start = 0) => {
+  const frames = [];
+  for (let at = 0; at < bytes.length; ) {
+    const size = slices[Math.floor(at / slices[0]) % slices.length];
+    frames.push(...demuxer.push(bytes.subarray(at, at + size), 0, start + at));
+    at += size;
+  }
+  return frames;
+};
+
+test("plain MP4: the sample table gives frames, their times and their bytes", () => {
+  const bytes = plainMp4();
+  const demuxer = createDemuxer(MP4);
+  const frames = readFrames(demuxer, bytes);
+  assert.equal(demuxer.config.codec, "mp4a.40.2");
+  assert.equal(demuxer.config.sampleRate, 44100);
+  assert.deepEqual(frames.map((f) => f.data.length), [10, 20, 30, 40, 50]);
+  assert.deepEqual(frames.map((f) => Math.round(f.time * 44100)), [0, 1024, 2048, 3072, 4096]);
+  assert.ok(frames.every((f) => Math.abs(f.duration - 1024 / 44100) < 1e-9));
+  // Each sample's bytes are the file's own, in order.
+  assert.deepEqual(frames.map((f) => f.data[0]), [1, 2, 3, 4, 5]);
+});
+
+test("plain MP4: reads split anywhere give the same frames", () => {
+  const bytes = plainMp4();
+  const whole = readFrames(createDemuxer(MP4), bytes);
+  for (const slices of [[7], [1], [100, 1, 4096], [5]]) {
+    const split = readFrames(createDemuxer(MP4), bytes, slices);
+    assert.equal(split.length, whole.length);
+    assert.deepEqual(split.map((f) => f.time), whole.map((f) => f.time));
+    assert.deepEqual(split.map((f) => Buffer.from(f.data)), whole.map((f) => Buffer.from(f.data)));
+  }
+});
+
+test("plain MP4: a seek reads on from there, and back rewinds", () => {
+  const bytes = plainMp4();
+  // The first three samples end where the second chunk starts (the file's last 90 bytes).
+  const secondChunk = bytes.length - 90;
+  const demuxer = createDemuxer(MP4);
+  const head = readFrames(demuxer, bytes.subarray(0, secondChunk));
+  assert.deepEqual(head.map((f) => f.data.length), [10, 20, 30]);
+  const tail = bytes.subarray(secondChunk);
+  assert.deepEqual(readFrames(demuxer, tail, [tail.length], secondChunk).map((f) => f.data.length), [40, 50]);
+  // Reading an earlier part again makes its frames again, in order.
+  const back = readFrames(demuxer, bytes, [bytes.length], 0);
+  assert.deepEqual(back.map((f) => f.data[0]), [1, 2, 3, 4, 5]);
+});
+
+test("plain MP4: an edit list's priming is trimmed from the sample times", () => {
+  const frames = readFrames(createDemuxer(MP4), plainMp4({ priming: 1024 }));
+  assert.ok(Math.abs(frames[0].time + 1024 / 44100) < 1e-9);
+});
+
+test("plain MP4: a plain file's header names a sample table, a fragmented one does not", () => {
+  const plain = createDemuxer(MP4);
+  readFrames(plain, plainMp4());
+  assert.equal(plain.samples.length, 5);
+  const fragmented = createDemuxer(MP4);
+  parse(MP4, fixture("aac.mp4")).frames;
+  assert.equal(fragmented.samples, null); // its samples come in fragments instead
+});
+
+test("plain MP4: the header is read only once it is all there", () => {
+  const bytes = plainMp4();
+  const fileIndex = (part) => {
+    const context = vm.createContext({ Uint8Array, DataView, part });
+    vm.runInContext(SAMPLES, context);
+    return vm.runInContext("fileIndex(part)", context, { timeout: 1000 });
+  };
+  assert.equal(fileIndex(bytes.subarray(0, 40)), null); // the moov is cut short
+  const index = fileIndex(bytes);
+  assert.equal(index.samples.length, 5);
+  assert.equal(index.samples[0].size, 10);
+  assert.equal(index.samples[0].time, 0);
+  // A file whose header comes after its media data: not one played whole.
+  assert.equal(fileIndex(bytes.subarray(bytes.length - 158)), null);
 });

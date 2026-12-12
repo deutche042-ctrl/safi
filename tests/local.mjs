@@ -33,7 +33,7 @@ const videoState = (page) => page.evaluate(() => {
   return { paused: v.paused, time: v.currentTime, muted: v.muted };
 });
 const isOn = (s) => s.status === "on" && !s.holding;
-// In one of the extension's pages: whether the user has turned Musicless on.
+// In one of the extension's pages: whether the user has turned Safi on.
 const isConsented = () => chrome.storage.sync.get("consented").then((stored) => stored.consented === true);
 const engineFrames = (page) => page.evaluate(() => document.querySelectorAll('iframe[src*="separator.html"]').length);
 const audioFile = (variant) => `${MEDIA}/${SET}/${variant}/audio.${variant.startsWith("webm") ? "webm" : "mp4"}`;
@@ -65,14 +65,14 @@ async function listen(page, name, seconds) {
   return analyze(await dump(page, seconds - 1), name, { source });
 }
 
-// What each copy of Musicless in the page sends to the speakers, in Firefox,
+// What each copy of Safi in the page sends to the speakers, in Firefox,
 // where the page keeps each copy's outlet (test copy, diagnostics/instrument.mjs)
 // even once Firefox has stopped that copy. Meters each outlet not metered yet,
 // in the order the copies started, and says how many there are.
 const meterOutlets = (page) => page.evaluate(() => {
-  window.__musiclessMeters ??= [];
-  for (const outlet of window.__musiclessOutlets ?? []) {
-    if (window.__musiclessMeters.some((meter) => meter.outlet === outlet)) continue;
+  window.__safiMeters ??= [];
+  for (const outlet of window.__safiOutlets ?? []) {
+    if (window.__safiMeters.some((meter) => meter.outlet === outlet)) continue;
     const analyser = new AnalyserNode(outlet.context, { fftSize: 2048 });
     outlet.connect(analyser);
     const data = new Float32Array(analyser.fftSize);
@@ -83,14 +83,14 @@ const meterOutlets = (page) => page.evaluate(() => {
       for (const sample of data) peak = Math.max(peak, Math.abs(sample));
       meter.peaks.push([performance.now(), peak]);
     }, 100);
-    window.__musiclessMeters.push(meter);
+    window.__safiMeters.push(meter);
   }
-  return window.__musiclessMeters.length;
+  return window.__safiMeters.length;
 });
 // Each metered copy's loudest over the last `seconds`, in dBFS (-200: silence).
 const outletPeaks = (page, seconds) => page.evaluate((seconds) => {
   const since = performance.now() - seconds * 1000;
-  return window.__musiclessMeters.map(({ peaks }) => {
+  return window.__safiMeters.map(({ peaks }) => {
     const peak = Math.max(0, ...peaks.filter(([at]) => at >= since).map(([, level]) => level));
     return Math.round(20 * Math.log10(Math.max(peak, 1e-10)));
   });
@@ -197,8 +197,8 @@ for (const variant of VARIANTS) {
     report.record(`${tag} pause and resume`, good(a) && paused.status === "on", { resume_ms: ms, ...a });
   });
 
-  await step(`${tag} pausing while Musicless holds the video is respected`, async () => {
-    // Far back: those chunks were dropped long ago, so Musicless holds the video to redo one.
+  await step(`${tag} pausing while Safi holds the video is respected`, async () => {
+    // Far back: those chunks were dropped long ago, so Safi holds the video to redo one.
     await seek(page, 10);
     await waitFor(page, (s) => s.holding, { timeout: 5000, label: "hold" });
     await pause(page); // the user pauses during the hold (no pause event fires)
@@ -208,7 +208,7 @@ for (const variant of VARIANTS) {
     const state = await frameState(page);
     await play(page);
     const { ms } = await timeUntilOn(page, "play after hold");
-    report.record(`${tag} pausing while Musicless holds the video is respected`, after.paused && !state.holding && state.status === "on",
+    report.record(`${tag} pausing while Safi holds the video is respected`, after.paused && !state.holding && state.status === "on",
       { stayed_paused: after.paused, holding: state.holding, resume_ms: ms });
   });
 
@@ -250,7 +250,7 @@ for (const variant of VARIANTS) {
     await evaluateAsUser(page, "document.querySelector('.player').requestFullscreen()");
     await sleep(1500);
     const where = await page.evaluate(() => {
-      const button = document.querySelector(".musicless-btn");
+      const button = document.querySelector(".safi-btn");
       return { fullscreen: !!document.fullscreenElement, inside: !!document.fullscreenElement?.contains(button), visible: getComputedStyle(button).display !== "none" };
     });
     await page.evaluate(() => document.exitFullscreen().catch(() => {}));
@@ -262,14 +262,14 @@ for (const variant of VARIANTS) {
     await settled(page, "on before the controls hide");
     // As in YouTube's player while its controls are hidden (".ytp-autohide").
     const hidden = await page.evaluate(async () => {
-      const button = document.querySelector(".musicless-btn");
+      const button = document.querySelector(".safi-btn");
       const box = button.getBoundingClientRect();
       const at = () => button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
       const host = button.parentElement;
       host.classList.add("ytp-autohide");
       await new Promise((resolve) => setTimeout(resolve, 400)); // its fade
       const style = getComputedStyle(button);
-      const result = { status: button.dataset.musiclessStatus, opacity: style.opacity, pointer_events: style.pointerEvents, target_is_button: at() };
+      const result = { status: button.dataset.safiStatus, opacity: style.opacity, pointer_events: style.pointerEvents, target_is_button: at() };
       host.classList.remove("ytp-autohide");
       result.target_when_shown = at();
       return result;
@@ -317,15 +317,15 @@ for (const variant of VARIANTS) {
 
   await step(`${tag} forged consent and unsubscribe messages do not stop the playing video`, async () => {
     const { streamId } = await frameState(page);
-    // A page script posts Musicless's own control messages: no consent, and no
+    // A page script posts Safi's own control messages: no consent, and no
     // subscription. The playing video goes on, and the real answer is restored.
     // (Other forgeries can fail a video closed, by design: see how-it-works.)
     await page.evaluate((streamId) => {
-      for (const message of [{ type: "consent", consented: false }, { type: "unsubscribe", streamId }]) window.postMessage({ musicless: "control", ...message }, "*");
+      for (const message of [{ type: "consent", consented: false }, { type: "unsubscribe", streamId }]) window.postMessage({ safi: "control", ...message }, "*");
     }, streamId);
     await sleep(2000);
     const state = await frameState(page);
-    const stream = (await page.evaluate(() => window.__musiclessCaptureDebug())).find((s) => s.id === streamId);
+    const stream = (await page.evaluate(() => window.__safiCaptureDebug())).find((s) => s.id === streamId);
     report.record(`${tag} forged consent and unsubscribe messages do not stop the playing video`,
       state.status === "on" && !state.failure && stream?.subscribed === true && stream?.consented === true,
       { status: state.status, failure: state.failure?.reason ?? null, still_subscribed: stream?.subscribed, consent_restored: stream?.consented });
@@ -453,8 +453,8 @@ await step("a video's first wait says why at once", async () => {
   const started = Date.now();
   while (!notice && Date.now() - started < 15000) {
     notice = await page.evaluate(() => {
-      const n = document.querySelector(".musicless-notice:not([hidden])");
-      return n ? { words: n.dataset.words, ours: n.dataset.theirs === "false", text: n.querySelector(".musicless-notice__text").textContent } : null;
+      const n = document.querySelector(".safi-notice:not([hidden])");
+      return n ? { words: n.dataset.words, ours: n.dataset.theirs === "false", text: n.querySelector(".safi-notice__text").textContent } : null;
     });
     if (!notice) await sleep(50);
   }
@@ -469,7 +469,7 @@ await step("nothing is read before consent; consenting starts the next video", a
     await play(page);
     await sleep(4000);
     const before = await frameState(page);
-    const captured = await page.evaluate(() => window.__musiclessCaptureDebug());
+    const captured = await page.evaluate(() => window.__safiCaptureDebug());
     const frames = await engineFrames(page);
     const { paused, time } = await videoState(page);
     // On the first-run page the user first leaves without choosing (there is
@@ -499,11 +499,11 @@ await step("nothing is read before consent; consenting starts the next video", a
     await welcome.close();
     const failed = await waitFor(page, (s) => s.status === "failed", { timeout: 10000, label: "the video that played before" });
     const failMs = Date.now() - started;
-    // Not a failure to the user: Musicless is on, and a reload will do.
+    // Not a failure to the user: Safi is on, and a reload will do.
     const dialog = await page.evaluate(() => {
-      const panel = document.querySelector(".musicless-dialog:not([hidden])");
-      const main = panel?.querySelector(".musicless-dialog__action--main");
-      return { title: panel?.querySelector(".musicless-dialog__title").textContent, main: main?.textContent, focused: document.activeElement === main };
+      const panel = document.querySelector(".safi-dialog:not([hidden])");
+      const main = panel?.querySelector(".safi-dialog__action--main");
+      return { title: panel?.querySelector(".safi-dialog__title").textContent, main: main?.textContent, focused: document.activeElement === main };
     });
     // The next video in the player is read from its start.
     await page.evaluate((media, v) => window.load(media, v, 200000, 1000), SET, BASE);
@@ -517,7 +517,7 @@ await step("nothing is read before consent; consenting starts the next video", a
       before.status === "setup" && before.originalGain === null && !before.attached && frames === 0 && !paused && time > 2 &&
         media === 0 && captured.some((stream) => stream.missed) && leftOff && turnedOn &&
         failed.failure.reason === "missed" && failMs < 5000 &&
-        dialog.title === "Musicless is on" && dialog.main === "Reload page" && dialog.focused && state.status === "on" && good(a),
+        dialog.title === "Safi is on" && dialog.main === "Reload page" && dialog.focused && state.status === "on" && good(a),
       { status_before: before.status, routed_before: before.originalGain !== null, engine_frames_before: frames, played_before: !paused,
         audio_kept_before: media, left_without_choosing_kept_it_off: leftOff, turned_on_by_keyboard: turnedOn, missed_ms: failMs,
         dialog, next_video_audio_ms: ms, ...a });
@@ -527,7 +527,7 @@ await step("nothing is read before consent; consenting starts the next video", a
   }
 });
 
-await step("the popup asks before Musicless is on, and its button turns it on", async () => {
+await step("the popup asks before Safi is on, and its button turns it on", async () => {
   await setSettings(browser, extensionId, { consented: false });
   try {
     const popup = await browser.newPage();
@@ -539,14 +539,14 @@ await step("the popup asks before Musicless is on, and its button turns it on", 
     const shown = await popup.$eval("#settings", (section) => !section.hidden);
     const focus = await popup.evaluate(() => document.activeElement?.id ?? null);
     await popup.close();
-    report.record("the popup asks before Musicless is on, and its button turns it on", asks && shown && focus === "autoStart",
+    report.record("the popup asks before Safi is on, and its button turns it on", asks && shown && focus === "autoStart",
       { settings_hidden_before: asks, settings_shown_after: shown, focus_after: focus });
   } finally {
     await setSettings(browser, extensionId, { consented: true });
   }
 });
 
-await step("in Arabic the welcome page reads right to left, and turns Musicless on", async () => {
+await step("in Arabic the welcome page reads right to left, and turns Safi on", async () => {
   const arabic = await launch({ lang: "ar", consented: false });
   try {
     const welcome = await arabic.browser.newPage();
@@ -558,7 +558,7 @@ await step("in Arabic the welcome page reads right to left, and turns Musicless 
     await welcome.focus("#accept");
     await welcome.keyboard.press(" ");
     await until(welcome, isConsented, null, { timeout: 5000, label: "consent" });
-    report.record("in Arabic the welcome page reads right to left, and turns Musicless on",
+    report.record("in Arabic the welcome page reads right to left, and turns Safi on",
       page.lang === "ar" && page.dir === "rtl" && page.accept === ARABIC.consent_accept.message, page);
   } finally {
     await arabic.browser.close();
@@ -605,18 +605,18 @@ await step("the release build has no diagnostics, and a page cannot start its wo
     await page.goto(`http://127.0.0.1:${PORT}/player.html?media=${SET}&variant=${BASE}`);
     await page.waitForFunction("window.playerReady === true", { timeout: 30000 });
     await play(page);
-    await page.waitForFunction('document.querySelector(".musicless-btn")?.dataset.musiclessStatus === "on"', { timeout: 60000 });
+    await page.waitForFunction('document.querySelector(".safi-btn")?.dataset.safiStatus === "on"', { timeout: 60000 });
     const state = await debugRequest(page, "state");
     const exposed = await page.evaluate(() => ({
-      capture: typeof window.__musiclessCaptureDebug,
-      dataset: [...document.querySelectorAll(".musicless-btn")].some((button) => "musiclessDebug" in button.dataset),
+      capture: typeof window.__safiCaptureDebug,
+      dataset: [...document.querySelectorAll(".safi-btn")].some((button) => "safiDebug" in button.dataset),
     }));
-    // A page script loads Musicless's hidden frame itself and hands it ports.
+    // A page script loads Safi's hidden frame itself and hands it ports.
     const answered = await page.evaluate((url) => new Promise((resolve) => {
       const frame = document.createElement("iframe");
       frame.src = url;
       frame.onload = () => {
-        for (const message of [{ type: "musicless-port" }, { type: "musicless-port", token: "a guess" }]) {
+        for (const message of [{ type: "safi-port" }, { type: "safi-port", token: "a guess" }]) {
           const channel = new MessageChannel();
           channel.port1.onmessage = () => resolve(true);
           frame.contentWindow.postMessage(message, "*", [channel.port2]);
@@ -633,7 +633,7 @@ await step("the release build has no diagnostics, and a page cannot start its wo
   }
 });
 
-// Videos Musicless cannot process stay silent and paused until the user chooses.
+// Videos Safi cannot process stay silent and paused until the user chooses.
 async function failsClosed(name, query, variant, expectReason) {
   await step(name, async () => {
     const page = await open(variant, query);
@@ -660,7 +660,33 @@ async function failsClosed(name, query, variant, expectReason) {
     }
   });
 }
-if (h264) await failsClosed("plain MP4 file: fails closed until the user chooses", "", "progressive", "source");
+// A site that plays one whole file (no Media Source) is read by fetching the
+// file itself: the audio it gives the model must match a Media Source's.
+if (h264) await step("plain MP4 file: separated like a Media Source video", async () => {
+  const page = await open("progressive");
+  const kept = source;
+  source = null; // judged against the recorded original (no ffmpeg read of the file)
+  try {
+    await play(page);
+    const first = await frameState(page);
+    const { ms, state } = await timeUntilOn(page, "first audio (plain file)");
+    const a = await listen(page, "progressive-start", 20);
+    // A seek: the file is read again from the playhead on.
+    await seek(page, 22);
+    const after = await timeUntilOn(page, "after a seek in a plain file");
+    await settled(page, "settled after the seek");
+    const b = await listen(page, "progressive-seek", 10);
+    report.record("plain MP4 file: separated like a Media Source video",
+      first.originalGain === 0 && state.status === "on" && state.streamId === "file" && good(a) &&
+        after.state.status === "on" && good(b),
+      { first_audio_ms: ms, resume_ms: after.ms, holds: after.state.holds, stream: state.streamId,
+        start: { lag_ms: a.lag_ms, corr: a.corr, dropouts: a.dropouts, gaps: a.silent_gaps, over_silence: a.over_silence },
+        seek: { lag_ms: b.lag_ms, corr: b.corr, dropouts: b.dropouts, gaps: b.silent_gaps, over_silence: b.over_silence } });
+  } finally {
+    source = kept;
+    await page.close();
+  }
+});
 await failsClosed("copy-protected (ClearKey) audio: fails closed", "", "drm", "protected");
 await failsClosed("Media Source hidden in another frame: fails closed", "&realm=frame", BASE, "uncaptured");
 if (workerMedia) await failsClosed("Media Source in a worker (srcObject): fails closed", "&worker=1", BASE, "source");
@@ -675,11 +701,11 @@ await step("a closed failure dialog comes back on play", async () => {
   await play(page);
   await waitFor(page, (s) => s.status === "failed", { timeout: 20000, label: "failure" });
   await sleep(800);
-  const shown = () => page.evaluate(() => !!document.querySelector(".musicless-dialog:not([hidden])"));
+  const shown = () => page.evaluate(() => !!document.querySelector(".safi-dialog:not([hidden])"));
   const glyph = () => page.evaluate(() => {
-    const el = [...document.querySelectorAll(".musicless-btn")].find((b) => b.style.display !== "none");
+    const el = [...document.querySelectorAll(".safi-btn")].find((b) => b.style.display !== "none");
     const visible = (selector) => getComputedStyle(el.querySelector(selector)).display !== "none";
-    return { plain: visible(".musicless-glyph-plain"), struck: visible(".musicless-glyph-struck"), dot: visible(".musicless-glyph-dot") };
+    return { plain: visible(".safi-glyph-plain"), struck: visible(".safi-glyph-struck"), dot: visible(".safi-glyph-dot") };
   });
   const opened = await shown();
   await page.evaluate(() => document.body.focus());
@@ -693,7 +719,7 @@ await step("a closed failure dialog comes back on play", async () => {
   await sleep(1000);
   const backAfterPlay = await shown();
   const held = await videoState(page);
-  const beside = await page.evaluate(() => { const r = document.querySelector(".musicless-scrim").getBoundingClientRect(); return { x: r.left + 12, y: r.top + 12 }; });
+  const beside = await page.evaluate(() => { const r = document.querySelector(".safi-scrim").getBoundingClientRect(); return { x: r.left + 12, y: r.top + 12 }; });
   await page.mouse.click(beside.x, beside.y); // a real click on the video beside the dialog
   await sleep(300);
   const afterScrim = await shown();
@@ -716,9 +742,9 @@ await step("a failure nothing can help offers only original playback, and a stra
   await waitFor(page, (s) => s.status === "failed", { timeout: 20000, label: "failure" });
   await sleep(500);
   const dialog = await page.evaluate(() => {
-    const panel = document.querySelector(".musicless-dialog:not([hidden])");
-    const shown = [...panel.querySelectorAll(".musicless-dialog__action")].filter((action) => action.getClientRects().length);
-    return { actions: shown.map((action) => action.dataset.action), main: panel.querySelector(".musicless-dialog__action--main")?.dataset.action,
+    const panel = document.querySelector(".safi-dialog:not([hidden])");
+    const shown = [...panel.querySelectorAll(".safi-dialog__action")].filter((action) => action.getClientRects().length);
+    return { actions: shown.map((action) => action.dataset.action), main: panel.querySelector(".safi-dialog__action--main")?.dataset.action,
       dialog_focused: document.activeElement === panel };
   });
   const before = await videoState(page);
@@ -756,7 +782,7 @@ async function modelOf(page) {
     const href = await frame.evaluate(() => location.href).catch(() => "");
     if (!href.includes("/separator.html")) continue;
     return frame.evaluate(() => new Promise((resolve) => {
-      const worker = new SharedWorker(new URL("model-worker.js", location.href), { type: "module", name: "musicless-model" });
+      const worker = new SharedWorker(new URL("model-worker.js", location.href), { type: "module", name: "safi-model" });
       worker.port.onmessage = ({ data }) => resolve(data);
       worker.port.postMessage({ type: "test-model" });
       setTimeout(() => resolve(null), 3000);
@@ -798,14 +824,14 @@ await step("capture keeps only recent audio (25-minute stream)", async () => {
   const page = await newPage(browser);
   await page.goto(`http://127.0.0.1:${PORT}/player.html?media=long&variant=webm-opus&ahead=120`);
   await page.waitForFunction("window.playerReady === true", { timeout: 30000 });
-  // Watching with Musicless off: jumping through the stream appends ~2 minutes each time.
+  // Watching with Safi off: jumping through the stream appends ~2 minutes each time.
   for (let t = 60; t <= 1380; t += 120) {
     await seek(page, t);
     await sleep(900);
   }
   await play(page);
   await sleep(2000);
-  const captured = await page.evaluate(() => window.__musiclessCaptureDebug());
+  const captured = await page.evaluate(() => window.__safiCaptureDebug());
   const stream = captured.find((s) => s.buffers.length);
   await clickButton(page);
   source = `${MEDIA}/long/webm-opus/audio.webm`;
@@ -881,8 +907,8 @@ await step("page autoplays before any click (the browser's own autoplay policy)"
   try {
     const page = await newPage(strict.browser);
     // Reads state without granting the page user activation (Puppeteer's evaluate would).
-    const state = () => readWithoutActivation(page, `(() => { const v = document.querySelector("video"); const b = document.querySelector(".musicless-btn");
-      const d = b?.dataset.musiclessDebug ? JSON.parse(b.dataset.musiclessDebug) : {};
+    const state = () => readWithoutActivation(page, `(() => { const v = document.querySelector("video"); const b = document.querySelector(".safi-btn");
+      const d = b?.dataset.safiDebug ? JSON.parse(b.dataset.safiDebug) : {};
       return { t: v.currentTime, paused: v.paused, context: d.context, attached: d.attached, status: d.status }; })()`);
     source = audioFile(BASE);
     await page.goto(`http://127.0.0.1:${PORT}/player.html?media=${SET}&variant=${BASE}&autoplay=1&muted=1`);
@@ -903,7 +929,7 @@ await step("page autoplays before any click (the browser's own autoplay policy)"
   }
 });
 
-// Firefox: updates the extension in a page with a video Musicless routed, and
+// Firefox: updates the extension in a page with a video Safi routed, and
 // says how soon the new copy took over, and how loud the stopped copy was
 // from 0.3 s to 1.3 s after that: silent, as the new copy closes its leash at
 // once (audio.js).
@@ -943,7 +969,7 @@ await step("extension updated while playing", async () => {
     await sleep(1500);
     const { ms, state } = await timeUntilOn(page, "the new copy");
     const a = await listen(page, "updated", 12);
-    const parts = await page.evaluate(() => ({ buttons: document.querySelectorAll(".musicless-btn").length,
+    const parts = await page.evaluate(() => ({ buttons: document.querySelectorAll(".safi-btn").length,
       frames: document.querySelectorAll('iframe[src*="/separator.html"]').length }));
     report.record("extension updated while playing: the new copy carries on, and alone", state.status === "on" && parts.buttons === 1 &&
       parts.frames === 1 && takeover.stopped_at_once_db <= SILENT_DB && good(a), { ...parts, ...takeover, status: state.status, on_ms: ms, ...a });
@@ -951,9 +977,9 @@ await step("extension updated while playing", async () => {
   await page.close();
 });
 
-// Firefox: an update while Musicless is off for the video. The stopped copy
+// Firefox: an update while Safi is off for the video. The stopped copy
 // routed the video, so its own sound is heard only through that copy: it must
-// fall silent too, while the new copy carries on (Musicless on again, as for
+// fall silent too, while the new copy carries on (Safi on again, as for
 // every video it finds).
 if (FIREFOX) await step("extension updated while off for the video", async () => {
   const page = await open(BASE);
@@ -963,15 +989,15 @@ if (FIREFOX) await step("extension updated while off for the video", async () =>
   await clickButton(page);
   await waitFor(page, (s) => s.status === "off", { timeout: 10000, label: "off" });
   await sleep(1500);
-  await page.evaluate(() => { window.__musiclessNotReloaded = true; });
+  await page.evaluate(() => { window.__safiNotReloaded = true; });
   const takeover = await updateHearingStoppedCopy(page);
   await sleep(1500);
   const { ms, state } = await timeUntilOn(page, "the new copy");
   const copies = await meterOutlets(page);
   const a = await listen(page, "updated-off", 10);
   const [stopped_db, new_db] = await outletPeaks(page, 6);
-  const parts = await page.evaluate(() => ({ buttons: document.querySelectorAll(".musicless-btn").length,
-    kept: window.__musiclessNotReloaded === true }));
+  const parts = await page.evaluate(() => ({ buttons: document.querySelectorAll(".safi-btn").length,
+    kept: window.__safiNotReloaded === true }));
   report.record("extension updated while off for the video: only the new copy is heard",
     copies === 2 && takeover.stopped_at_once_db <= SILENT_DB && stopped_db <= SILENT_DB && new_db >= HEARD_DB &&
       state.status === "on" && parts.buttons === 1 && parts.kept && good(a),
@@ -980,7 +1006,7 @@ if (FIREFOX) await step("extension updated while off for the video", async () =>
 });
 
 // Firefox: an update with automatic removal off. The new copy leaves
-// Musicless off for the video the stopped copy had it on for, so the video's
+// Safi off for the video the stopped copy had it on for, so the video's
 // own sound must carry on through the new copy once the stopped copy falls
 // silent, without a reload.
 if (FIREFOX) await step("extension updated with automatic removal off", async () => {
@@ -992,7 +1018,7 @@ if (FIREFOX) await step("extension updated with automatic removal off", async ()
     await clickButton(page);
     await timeUntilOn(page, "started by click");
     await sleep(2000);
-    await page.evaluate(() => { window.__musiclessNotReloaded = true; });
+    await page.evaluate(() => { window.__safiNotReloaded = true; });
     const takeover = await updateHearingStoppedCopy(page);
     await sleep(2500);
     const copies = await meterOutlets(page);
@@ -1000,8 +1026,8 @@ if (FIREFOX) await step("extension updated with automatic removal off", async ()
     const [stopped_db, new_db] = await outletPeaks(page, 5);
     const state = await frameState(page);
     const { paused } = await videoState(page);
-    const parts = await page.evaluate(() => ({ buttons: document.querySelectorAll(".musicless-btn").length,
-      kept: window.__musiclessNotReloaded === true }));
+    const parts = await page.evaluate(() => ({ buttons: document.querySelectorAll(".safi-btn").length,
+      kept: window.__safiNotReloaded === true }));
     report.record("extension updated with automatic removal off: the new copy carries the video's own sound",
       copies === 2 && takeover.stopped_at_once_db <= SILENT_DB && stopped_db <= SILENT_DB && new_db >= HEARD_DB &&
         state.status === "off" && !paused && parts.buttons === 1 && parts.kept,
@@ -1012,16 +1038,16 @@ if (FIREFOX) await step("extension updated with automatic removal off", async ()
   }
 });
 
-// Firefox: an update while Musicless holds a video the user wants played (it
+// Firefox: an update while Safi holds a video the user wants played (it
 // waits for the voice), which it marks (playback-intent.js). The new copy must
 // carry that wish on. The mark on a video the test paused stands in for a
 // hold, which ends too soon to update during.
 const markHeld = async (page) => {
   await pause(page);
   await sleep(300); // the copy has seen the pause
-  await page.evaluate(() => { document.querySelector("video").dataset.musiclessPlaybackHeld = "1"; });
+  await page.evaluate(() => { document.querySelector("video").dataset.safiPlaybackHeld = "1"; });
 };
-if (FIREFOX) await step("extension updated while Musicless holds the video", async () => {
+if (FIREFOX) await step("extension updated while Safi holds the video", async () => {
   const page = await open(BASE);
   source = audioFile(BASE);
   await play(page);
@@ -1031,7 +1057,7 @@ if (FIREFOX) await step("extension updated while Musicless holds the video", asy
   const { ms, state } = await timeUntilOn(page, "the new copy");
   await sleep(1000);
   const { paused } = await videoState(page);
-  report.record("extension updated while Musicless holds the video: it plays on", state.status === "on" && !paused,
+  report.record("extension updated while Safi holds the video: it plays on", state.status === "on" && !paused,
     { status: state.status, on_ms: ms, playing: !paused });
   await page.close();
 });
@@ -1045,7 +1071,7 @@ await step("extension removed while playing", async () => {
   await timeUntilOn(page, "start");
   await sleep(3000);
   if (FIREFOX) {
-    // And a page whose video Musicless holds for the user: it reloads too.
+    // And a page whose video Safi holds for the user: it reloads too.
     const held = await open(BASE);
     await play(held);
     await timeUntilOn(held, "start");
@@ -1060,7 +1086,7 @@ await step("extension removed while playing", async () => {
     await play(page);
     await sleep(2000);
     const after = await videoState(page);
-    const left = await page.evaluate(() => document.querySelectorAll(".musicless-btn").length);
+    const left = await page.evaluate(() => document.querySelectorAll(".safi-btn").length);
     report.record("extension removed while playing: the page reloads, and plays with its own sound",
       back && heldBack && ms < 12000 && !after.paused && left === 0,
       { reloaded: back, held_reloaded: heldBack, reload_ms: ms, playing_after: !after.paused, buttons_after: left });
@@ -1069,7 +1095,7 @@ await step("extension removed while playing", async () => {
     await uninstall(browser, extensionId);
     await sleep(2000);
     const held = await videoState(page);
-    const panel = await page.evaluate(() => document.querySelector(".musicless-dialog:not([hidden]) .musicless-dialog__message")?.textContent ?? null);
+    const panel = await page.evaluate(() => document.querySelector(".safi-dialog:not([hidden]) .safi-dialog__message")?.textContent ?? null);
     await chooseRecovery(page, "original");
     await sleep(1500);
     const resumed = await videoState(page);

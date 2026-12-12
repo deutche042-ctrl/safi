@@ -7,7 +7,8 @@ extension sources, `npm run build` rebuilds `extension/content.bundle.js`;
 packaging always rebuilds it too. Instrumented browser-test copies are rebuilt
 after their test hooks are added. The browser
 tests also need `ffmpeg` and a browser: a Chromium browser (Google Chrome by
-default), or Firefox 153 or newer.
+default), or Firefox 153 or newer. Safari and iOS are out of scope for this
+build: there is no WebKit code path to test.
 
 ## Choosing checks
 
@@ -25,16 +26,15 @@ Build the sets as described below.
 | YouTube markup or extension loading | `node controls.mjs` or `node loader.mjs`, plus local checks |
 | Memory lifetime or buffer retention | `MEDIA_SET=synth node memory.mjs` and `node soak.mjs` |
 | Firefox only (an update or removal, the leash) | `FIREFOX=<path> MEDIA_SET=synth QUICK=1 node local.mjs` |
-| Safari only (`safari/`, `safari-silence.js`, WebKit paths) | `npm run unit`, `../scripts/package-safari.sh`, and manual Mac/iPhone/iPad TestFlight pass (see [release.md](release.md#8-apple-app-store-safari-for-mac-iphone-and-ipad)) |
 
 `CHROME=/path/to/browser` selects Chrome, Edge, Brave or Chromium. Set
-`MUSICLESS_NO_SANDBOX=1` for portable browsers or containers that cannot run
+`SAFI_NO_SANDBOX=1` for portable browsers or containers that cannot run
 Chrome's sandbox. `FIREFOX=/path/to/firefox` runs the same suites in Firefox
 (through WebDriver BiDi), installing the extension with Firefox's manifest
 (`tools/firefox-manifest.mjs`, which packaging uses too). Firefox takes the
 extension's language from its own, so the Arabic checks need an Arabic
 Firefox: `FIREFOX_AR=/path/to/it`. A step a browser cannot run (Media Source
-in a worker, in Firefox) is reported as skipped. In Firefox, Musicless's sound
+in a worker, in Firefox) is reported as skipped. In Firefox, Safi's sound
 may be 45 ms from the video's own sound rather than 30 ms, and vary by 45 ms
 rather than 40 (see `LAG_LIMIT_MS` in `harness.mjs`). The YouTube suite
 (`youtube.mjs`) lets it vary by 100 ms in Firefox, since Firefox's readings
@@ -89,9 +89,9 @@ mute, autoplay, hide its Media Source in another frame or a worker, and play
 ClearKey-encrypted media. The suite installs the extension in a fresh profile
 with hooks from `tests/diagnostics/instrument.mjs` added to its own copy
 of the extension. `tests/diagnostics/recorder.js` records the page's audio and
-Musicless's output on the same clock, through an AudioWorklet that says when
+Safi's output on the same clock, through an AudioWorklet that says when
 each block was rendered; the state hooks let tests inspect
-Musicless's playback and workers. The release has neither. `analyze.py` then
+Safi's playback and workers. The release has neither. `analyze.py` then
 checks sync (against Spleeter run offline),
 dropouts and gaps (against 1x Spleeter of the exact source, at the media time
 each block was heard) and output while the video is silent. Its offline
@@ -109,26 +109,26 @@ can help; a closed dialog coming back on play), two tabs sharing one model,
 capture memory on a long stream, a paused video releasing the model, the
 browser's real autoplay policy, and the extension being updated and then
 removed while a video plays (Chrome fails closed; Firefox carries on with the
-new copy, and reloads the page once Musicless is gone). In Firefox the update
-is also tried with Musicless off for the video, with automatic removal off,
-and while Musicless holds the video for the user. Each time, the stopped copy
+new copy, and reloads the page once Safi is gone). In Firefox the update
+is also tried with Safi off for the video, with automatic removal off,
+and while Safi holds the video for the user. Each time, the stopped copy
 must be silent within a second of the new one starting, and the new one must
 carry the video's sound. Removal must also reload a page whose video
-Musicless held for the user.
+Safi held for the user.
 
 Other browsers: `CHROME=/path/to/browser QUICK=1 node local.mjs`. Portable
-browser copies and CI containers need `MUSICLESS_NO_SANDBOX=1`. Browsers without
+browser copies and CI containers need `SAFI_NO_SANDBOX=1`. Browsers without
 H.264 and AAC (open-source Chromium) get the VP9/Opus pages automatically.
 
 Results go to `.work/results/<REPORT>.json` and recordings to
-`.work/recordings/`; `MUSICLESS_TEST_DIR` moves the work folder,
-`MUSICLESS_EXTENSION` tests another copy of the extension (such as an unzipped
+`.work/recordings/`; `SAFI_TEST_DIR` moves the work folder,
+`SAFI_EXTENSION` tests another copy of the extension (such as an unzipped
 release package) and `PORT` lets several browsers run side by side.
 
 `soak.mjs [minutes]` plays a long stream (`LONG_SET`, built with
-`build_media.py long`) and checks that Musicless's own memory stays flat and
+`build_media.py long`) and checks that Safi's own memory stays flat and
 sync holds. (The whole browser grows slowly while playing a long Media Source
-stream, by about as much without Musicless: 61 MB with Musicless off against 80 MB
+stream, by about as much without Safi: 61 MB with Safi off against 80 MB
 with it on over the same 12 minutes.)
 
 ## Local interface
@@ -173,7 +173,7 @@ checks make this suite noisy: steps an ad interrupted are retried once. The
 reopened tutorial and the live stream first wait out an ad; the seek steps and
 the live stream fail if an ad plays while they listen.
 
-Headless YouTube treats the browser as a bot, also without Musicless installed: it
+Headless YouTube treats the browser as a bot, also without Safi installed: it
 stops serving a video about a minute into playback ("Something went wrong") and
 never loads a new position after a seek. So each group of steps opens a fresh
 page and seeks stay within the audio already loaded; the local suite covers
@@ -183,7 +183,7 @@ seeking into new audio and long sessions.
 node controls.mjs
 ```
 
-Where Musicless sits in YouTube's own player, which YouTube changes often: the
+Where Safi sits in YouTube's own player, which YouTube changes often: the
 button joins the control bar before captions, the wait shows while the first
 audio is prepared, a real click turns the music removal off and on again, the
 tooltip sits above the bar, hides with fullscreen controls while the pointer
@@ -199,7 +199,7 @@ On a phone, open a YouTube video with sound on and test music removal at
 1×, 1.5× and 2×. Listen for pauses and check that speech stays in sync.
 Press Home once with the original audio and once with music removal on.
 Let each Home trial run for at least a minute with DevTools disconnected.
-Record how far the video advances and whether it pauses while Musicless
+Record how far the video advances and whether it pauses while Safi
 prepares audio. Audio already buffered before Home can hide a slowdown.
 Also record whether playback resumes from the media notification if it stops. Also check the center Play control and the action
 rail on a Short, and an embedded player on another site. Use a handset for
@@ -212,26 +212,13 @@ rates. The native decoder regression can also run in desktop Firefox:
 FIREFOX=/path/to/firefox node native-audio.mjs
 ```
 
-## Store images
-
-```sh
-node screenshots.mjs
-```
-
-The screenshots in `docs/store/`, in English and Arabic: the button and the
-recovery dialog on a live YouTube watch page (a public-domain NASA video), the
-first-run page and the popup. The dialog comes from a copy of the extension
-that the script makes fail on purpose. The icons, the store icon and the promo
-tile come from `node ../tools/icons.mjs`. See [release.md](release.md) for when
-to remake them.
-
 ## Memory
 
 ```sh
 node memory.mjs
 ```
 
-The browser's resident memory with Musicless off, while separating, and 45 s
+The browser's resident memory with Safi off, while separating, and 45 s
 after turning it off (the model is released 30 s after nothing needs it).
 
 ## CI

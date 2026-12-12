@@ -3,19 +3,20 @@
 // volume or mute; the captured audio goes to the engine; separated chunks are
 // scheduled against the video's clock.
 //
-// When Musicless cannot remove the music it fails closed: the original track
+// When Safi cannot remove the music it fails closed: the original track
 // stays silent and the video pauses until the user chooses Try again (or
 // Reload page) or Play original sound. While a chunk is not ready yet, the video is
 // held (paused) rather than played with music.
 //
-// Until the user turns Musicless on (settings.consented), a session only shows
+// Until the user turns Safi on (settings.consented), a session only shows
 // "setup": it reads no audio and leaves the video alone.
 
-import { IN_SAFARI, isMuted, originalGain, refreshSafariAudio, releaseRoute, resumeAudio, routeElement, setOriginalAudible } from "./audio.js";
+import { isMuted, originalGain, releaseRoute, resumeAudio, routeElement, setOriginalAudible } from "./audio.js";
 import { chunkIndex, chunkStart, OVERLAP_SAMPLES, RATE } from "./grid.js";
 import { createFailure } from "./failures.js";
 import { reloadPage } from "./navigation.js";
 import { PlaybackIntent } from "./playback-intent.js";
+import { ProgressiveSource } from "./progressive.js";
 import { StretchedPlayback } from "./stretch.js";
 
 const AHEAD = 6; // chunks kept ready ahead of the playhead
@@ -27,13 +28,20 @@ const DRIFT_SAMPLES = 8;
 const HOLD_LIMIT_MS = 30000;
 const UNKNOWN_SOURCE_MS = 2000;
 const STALL_MS = 400; // playing, but the clock has not moved for this long
-const FROZEN_CTX_MS = 1000; // Safari: running AudioContext whose clock never moved while video advanced
-const MAX_CTX_REFRESHES = 2; // fail closed if recreated contexts stay frozen
-// Paused, ended or muted this long: let the engine go. Shorter on Safari,
+// Paused, ended or muted this long: let the engine go.
 // where each tab owns a dedicated model worker (~250-340 MiB).
-const SLEEP_MS = IN_SAFARI ? 30 * 1000 : 2 * 60 * 1000;
-const HIDDEN_SLEEP_MS = 5 * 1000;
+const SLEEP_MS = 2 * 60 * 1000;
 const AUDIO_START_MS = 3000; // after the user's click, the sound starts well within this
+
+// Reasons that no retry can fix on this page: the player's audio cannot be read
+// at all (a plain progressive file, a locked stream, an unreadable codec).
+const PERMANENT = new Set(["protected", "codec", "source"]);
+// A plain file the site plays whole has no captured stream: this stands where
+// a Media Source stream's id would be.
+const STREAM_FILE = "file";
+// Once a page has shown one such video, later videos there are left alone
+// rather than turning on, failing, and (on a feed) skipping to the next item.
+let pageUnavailable = false;
 const FADE_SECONDS = 0.004; // time constant of the fade when playback stops
 const OVERLAP_SECONDS = OVERLAP_SAMPLES / RATE;
 // Time-stretched audio (speeds other than 1) is made this far ahead of the
@@ -45,7 +53,7 @@ const STRETCH_FIRST = 0.75; // made at once when it starts: well past the next t
 // its manifest, which no page can change.
 export const DEBUG = (() => {
   try {
-    return chrome.runtime.getManifest().musicless_test === true;
+    return chrome.runtime.getManifest().safi_test === true;
   } catch {
     return false;
   }
@@ -69,7 +77,7 @@ export class Session {
     this.engine = engine;
     this.settings = settings;
     this.onChange = onChange;
-    this.on = false; // Musicless wanted for the current source
+    this.on = false; // Safi wanted for the current source
     this.failure = null; // while failed closed: createFailure()'s record (failures.js)
     this.status = "off";
     this.graph = null;
@@ -80,7 +88,8 @@ export class Session {
     this.requested = null; // the last request sent to the worker
     this.anchor = null;
     this.sourceUrl = null;
-    this.streamId = null; // the captured stream
+    this.streamId = null; // the captured stream (or STREAM_FILE for a plain file)
+    this.progressive = null; // ProgressiveSource: the reader of a plain file
     this.workerId = null; // the worker's copy of it, while attached
     this.attached = false;
     this.asleep = false; // let the engine go while paused; wakes on play, seek or unmute
@@ -91,8 +100,6 @@ export class Session {
     this.blockedClick = null; // when the user clicked to start the sound, while it has not started
     this.lastClock = -1;
     this.lastClockChange = 0;
-    this.ctxClock = null; // { context, time, at, media } for Safari frozen-clock detection
-    this.ctxRefreshes = 0;
     this.ticks = 0;
     this.stats = { holds: 0, resyncs: 0, made: 0, timings: [], drift: [], firstAudioMs: null };
     this.events = [];
@@ -180,7 +187,7 @@ export class Session {
     this.tick();
   }
 
-  // The user turned Musicless on, or off again (the welcome page, the popup).
+  // The user turned Safi on, or off again (the welcome page, the popup).
   consentChanged() {
     this.failure = null;
     if (this.settings.consented) {
@@ -217,7 +224,8 @@ export class Session {
       this.failure = null; // a failure belonged to the previous source
       this.stats.firstAudioMs = null;
       // Player choices belong to one video; each new source uses the default.
-      if (url) this.on = this.settings.autoStart;
+      // After one unreadable video on this page, do not keep turning on.
+      if (url) this.on = this.settings.autoStart && !pageUnavailable;
       if (this.on && url) this.startSource();
       else if (this.graph && !this.on) setOriginalAudible(this.graph, true);
     } else if (this.on && !this.failure && !this.streamId && url) {
@@ -232,13 +240,12 @@ export class Session {
     this.holdStarted = performance.now(); // a hold carried over from before gets a fresh deadline
     this.blockedClick = null;
     this.engineLosses = 0;
-    this.ctxRefreshes = 0;
     const url = this.sourceUrl;
     this.stats.started = performance.now();
     if (!url || !this.settings.consented) return; // nothing loaded yet, or nothing may be read yet
-    if (!url.startsWith("blob:")) {
-      // A plain file or a media object: nothing was captured, and routing a
-      // cross-origin file through Web Audio could silence it for good. Hold it instead.
+    const captured = url.startsWith("blob:");
+    if (!captured && !/^https?:/i.test(url)) {
+      // A media object with no address at all: there is nothing to read.
       this.fail("source");
       return;
     }
@@ -250,13 +257,29 @@ export class Session {
     }
     setOriginalAudible(this.graph, false);
     this.applyVolume();
-    this.streamId = this.capture.streamFor(url);
-    this.unknownSince = this.streamId ? null : performance.now();
+    if (captured) {
+      this.streamId = this.capture.streamFor(url);
+      this.unknownSince = this.streamId ? null : performance.now();
+      return;
+    }
+    // A plain file the element loads itself (a site that leaves Media Source
+    // out of it): its own bytes carry its audio, read in progressive.js.
+    this.streamId = STREAM_FILE;
+    this.unknownSince = null;
+    this.progressive = new ProgressiveSource(url, { post: (entry) => this.postEntry(entry), onFail: (detail) => this.fail("source", detail) });
+  }
+
+  // Audio read from a plain file goes to the worker as capture entries do.
+  postEntry(entry) {
+    if (!this.attached || this.disposed) return;
+    this.engine.post({ type: "entries", streamId: this.workerId, entries: [entry] }, entry.bytes ? [entry.bytes.buffer] : []);
   }
 
   // Stop separating (the stream, scheduled audio and chunks); keeps on/off and routing.
   stopProcessing() {
     this.detach();
+    this.progressive?.stop();
+    this.progressive = null;
     this.stopAll();
     this.chunks.clear();
     this.requested = null;
@@ -283,7 +306,8 @@ export class Session {
     this.requested = null; // forces a fresh request list
     this.unchecked = new Set(this.chunks.keys());
     this.workerId = this.engine.attach(this);
-    this.capture.subscribe(this.streamId, this);
+    if (this.progressive) this.progressive.start(this.workerId, this.video.currentTime);
+    else this.capture.subscribe(this.streamId, this);
   }
 
   detach() {
@@ -291,7 +315,8 @@ export class Session {
     this.attached = false;
     this.engine.detach(this.workerId);
     this.workerId = null;
-    this.capture.unsubscribe(this.streamId);
+    this.progressive?.stop();
+    if (!this.progressive) this.capture.unsubscribe(this.streamId);
   }
 
   // One message per entry: a single cross-process message transferring many
@@ -299,7 +324,7 @@ export class Session {
   onEntries(streamId, entries, replay) {
     if (!this.attached || streamId !== this.streamId) return;
     if (replay?.missed) {
-      // Its audio went by before Musicless was turned on: only a reload can read it.
+      // Its audio went by before Safi was turned on: only a reload can read it.
       this.fail("missed");
       return;
     }
@@ -358,9 +383,21 @@ export class Session {
     if (!this.on || !this.settings.consented || this.failure || this.disposed) return;
     this.failure = createFailure(reason, detail);
     this.stopProcessing();
-    setOriginalAudible(this.graph, false);
-    this.intent.hold(); // keep the music from playing until the user decides
-    this.trace({ e: "fail", reason, detail });
+    if (PERMANENT.has(reason)) {
+      // The sound here can never be read. Holding (pausing) the video to wait
+      // for a choice makes an auto-advancing feed (Reels, Shorts) skip to the
+      // next item, which fails the same way — an endless scroll. So leave the
+      // video playing its own sound, mark this a passive state, and stop
+      // turning on for later videos in this page.
+      this.failure.passive = true;
+      pageUnavailable = true;
+      setOriginalAudible(this.graph, true);
+      this.intent.release();
+    } else {
+      setOriginalAudible(this.graph, false);
+      this.intent.hold(); // keep the music from playing until the user decides
+    }
+    this.trace({ e: "fail", reason, detail, passive: !!this.failure.passive });
     this.update();
   }
 
@@ -394,7 +431,7 @@ export class Session {
   }
 
   // Stop everything scheduled, with a few milliseconds of fade instead of a click.
-  stopAll({ keepClock = false } = {}) {
+  stopAll() {
     if (this.sources.size) {
       this.trace({ e: "stop", n: this.sources.size });
       const bus = this.bus;
@@ -415,7 +452,6 @@ export class Session {
     this.bus = null;
     this.sources.clear();
     this.anchor = null;
-    if (!keepClock) this.ctxClock = null;
   }
 
   // The playhead last moved now: a resumed video is not still "stalled".
@@ -425,7 +461,7 @@ export class Session {
   }
 
   resync() {
-    this.stopAll({ keepClock: true });
+    this.stopAll();
     const video = this.video;
     if (!this.on || this.failure || !this.attached || video.paused || video.seeking || video.readyState < 3) return;
     this.noteClock();
@@ -542,10 +578,6 @@ export class Session {
   tick() {
     if (this.disposed) return;
     if (this.on && this.settings.consented && !this.failure && !chrome.runtime?.id) this.fail("updated");
-    if (IN_SAFARI && this.on && this.settings.consented && this.graph &&
-        this.video.dataset.musiclessNativeSilence !== "1") {
-      setOriginalAudible(this.graph, false);
-    }
     if (!this.on || !this.settings.consented || this.failure) {
       if ((!this.on || !this.settings.consented) && this.intent.held) this.intent.release();
       this.update();
@@ -576,11 +608,9 @@ export class Session {
         return;
       }
       this.attach();
-    } else if (video.paused || video.ended || !audible || (IN_SAFARI && document.hidden && this.graph.ctx.state !== "running")) {
+    } else if (video.paused || video.ended || !audible) {
       this.idleSince ??= performance.now();
-      const hiddenBlocked = IN_SAFARI && document.hidden && this.graph.ctx.state !== "running";
-      const limit = IN_SAFARI && document.hidden ? HIDDEN_SLEEP_MS : SLEEP_MS;
-      if (performance.now() - this.idleSince > limit && (!this.intent.held || hiddenBlocked)) {
+      if (performance.now() - this.idleSince > SLEEP_MS && !this.intent.held) {
         this.detach();
         this.asleep = true;
         this.update();
@@ -592,6 +622,7 @@ export class Session {
 
     if (DEBUG && ++this.ticks % 8 === 0) this.engine.post({ type: "stats", streamId: this.workerId });
     const time = video.currentTime;
+    this.progressive?.cover(time); // read ahead of the playhead, or again after a seek
     const k = chunkIndex(time);
     const last = Number.isFinite(video.duration) ? chunkIndex(Math.max(0, video.duration - 0.001)) : Infinity;
 
@@ -623,7 +654,6 @@ export class Session {
     // Hold the video rather than play music while the audio it needs is missing,
     // or while the browser keeps the audio from playing (until a click).
     // A held video waits for a few seconds of audio, not to be held again at once.
-    if (IN_SAFARI && this.graph.ctx.state === "closed") this.graph = routeElement(video);
     const blocked = this.graph.ctx.state !== "running";
     // Still no sound after the user's click (an audio device that stays gone,
     // a browser that refuses): fail closed, so the panel offers a way out.
@@ -641,7 +671,7 @@ export class Session {
       // A video still buffering is left to the site until it could play.
       this.hold();
     }
-    if (blocked) this.holdStarted = performance.now(); // waiting for the user, not for Musicless
+    if (blocked) this.holdStarted = performance.now(); // waiting for the user, not for Safi
     if (this.intent.held && performance.now() - this.holdStarted > HOLD_LIMIT_MS) {
       this.fail("slow");
       return;
@@ -660,28 +690,6 @@ export class Session {
     } else if (!video.paused && !video.seeking) {
       if (!this.anchor || this.anchor.context !== this.graph.ctx) this.resync();
       else {
-        // In iOS Safari, an AudioContext whose hardware unit was detached in a
-        // background tab can report state === "running" while its clock stays
-        // frozen. Track elapsed wall time independently of the scheduling anchor
-        // so drift re-anchoring cannot hide a frozen clock, and cap retries.
-        if (IN_SAFARI && this.sources.size && this.graph.ctx.state === "running") {
-          const ctxTime = this.graph.ctx.currentTime;
-          if (!this.ctxClock || this.ctxClock.context !== this.graph.ctx || this.ctxClock.time !== ctxTime) {
-            if (this.ctxClock?.context === this.graph.ctx && ctxTime > this.ctxClock.time) this.ctxRefreshes = 0;
-            this.ctxClock = { context: this.graph.ctx, time: ctxTime, at: now, media: video.currentTime };
-          } else if (now - this.ctxClock.at >= FROZEN_CTX_MS && video.currentTime > this.ctxClock.media + 0.25) {
-            if (this.ctxRefreshes >= MAX_CTX_REFRESHES) {
-              this.fail("audio", "the audio clock stopped");
-              return;
-            }
-            this.ctxRefreshes++;
-            this.ctxClock = null;
-            refreshSafariAudio();
-            this.resync();
-            this.update();
-            return;
-          }
-        }
         // The drift first: the page holds video.currentTime still within a
         // task while the audio clock moves on, so time spent making audio
         // before reading both would look like drift.

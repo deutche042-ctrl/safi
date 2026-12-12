@@ -1,6 +1,6 @@
 // Live regression for Chrome's extension-module origin warnings after reload.
 // Inspect the uninstrumented bundle through DevTools; no test hooks are shipped.
-// Usage: node loader.mjs (MUSICLESS_EXTENSION can select an unzipped package).
+// Usage: node loader.mjs (SAFI_EXTENSION can select an unzipped package).
 // Chrome only: the warnings are Chrome's, and so is DevTools.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,7 +14,7 @@ if (FIREFOX) {
 }
 
 const report = new Report(process.env.REPORT ?? "loader");
-const extension = process.env.MUSICLESS_EXTENSION ?? fileURLToPath(new URL("../extension/", import.meta.url));
+const extension = process.env.SAFI_EXTENSION ?? fileURLToPath(new URL("../extension/", import.meta.url));
 const lineNumber = readFileSync(join(extension, "content.bundle.js"), "utf8").split("\n")
   .findIndex(line => line.includes("engine.tidy();"));
 assert(lineNumber >= 0, "update the snapshot breakpoint for the content bundle");
@@ -33,11 +33,11 @@ async function open() {
   const client = await page.createCDPSession();
   await client.send("Log.enable");
   client.on("Log.entryAdded", ({ entry }) => {
-    if (entry.level === "error" && (/musicless|chrome-extension:|Unsafe attempt/i.test(entry.text) ||
+    if (entry.level === "error" && (/safi|chrome-extension:|Unsafe attempt/i.test(entry.text) ||
         entry.url?.startsWith(`chrome-extension://${extensionId}/`))) errors.push(entry);
   });
   await page.goto("https://www.youtube.com/watch?v=2reQut8WNGc&t=4s", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#movie_player .musicless-btn", { timeout: 30000 });
+  await page.waitForSelector("#movie_player .safi-btn", { timeout: 30000 });
   await page.$eval("#movie_player video", video => { video.muted = false; video.play().catch(() => {}); });
 }
 
@@ -105,9 +105,9 @@ try {
     assert.equal(error, null); await enabled(); await open(); return processed();
   });
   await step("trusted clicks restore original sound and resume music removal", async () => {
-    await page.bringToFront(); await page.hover("#movie_player"); await page.click(".musicless-btn");
+    await page.bringToFront(); await page.hover("#movie_player"); await page.click(".safi-btn");
     const original = await snapshot(); assert.equal(original.status, "off"); assert.equal(original.originalGain, 1);
-    await page.hover("#movie_player"); await page.click(".musicless-btn");
+    await page.hover("#movie_player"); await page.click(".safi-btn");
     return processed();
   });
   await step("1.5x playback uses the bundled pitch-preserving stretcher", async () => {

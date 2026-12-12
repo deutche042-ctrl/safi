@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Tajawal; src: url("public/Tajawal-Regular.ttf"); font-weight: 400; }
+  @font-face { font-family: Tajawal; src: url("public/Tajawal-Bold.ttf"); font-weight: 700; }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  #stage { position: relative; width: 1280px; height: 720px; font-family: Tajawal, sans-serif; overflow: hidden; }
+  .scene { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
+
+  /* intro */
+  #intro { background: #0b1f1a; }
+  .mark-wrap { transform-origin: center; }
+  #intro .name { font-size: 96px; font-weight: 700; color: #f3ecdd; opacity: 0; margin-top: 34px; text-align: center; }
+  #intro .tag { font-size: 32px; color: #8fd3bf; opacity: 0; margin-top: 8px; text-align: center; }
+
+  /* problem */
+  #problem { background: #f3ecdd; }
+  .problem-inner { text-align: center; }
+  .problem-inner .h { font-size: 84px; font-weight: 700; color: #12332c; line-height: 1.15; opacity: 0; }
+  .problem-inner .sub { font-size: 30px; color: #2f8f74; margin-top: 18px; opacity: 0; }
+  #pw { margin-top: 46px; opacity: 0; }
+
+  /* product */
+  #product { background: radial-gradient(circle at 50% 30%, #1c4b41, #0b1f1a 75%); }
+  .shot {
+    width: 1040px; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 60px 140px -40px rgba(0,0,0,.8); opacity: 0;
+  }
+  .shot img { width: 100%; display: block; }
+  #product .cap { position: absolute; bottom: 60px; font-size: 26px; color: #8fd3bf; opacity: 0; }
+
+  /* steps */
+  #steps { background: #12332c; }
+  .steps-row { display: flex; gap: 60px; }
+  .step { width: 300px; text-align: center; opacity: 0; }
+  .step .circle {
+    width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 26px;
+    display: grid; place-items: center; font-size: 52px; font-weight: 700;
+    border: 4px solid rgba(243,236,221,0.35); color: rgba(243,236,221,0.35);
+    transition: none;
+  }
+  .step.active .circle { border-color: #8fd3bf; color: #8fd3bf; transform: scale(1.08); }
+  .step .t { font-size: 30px; font-weight: 700; color: rgba(243,236,221,0.7); }
+  .step.active .t { color: #f3ecdd; }
+  .step .b { font-size: 22px; color: rgba(243,236,221,0.55); margin-top: 6px; }
+
+  /* result */
+  #result { background: radial-gradient(circle at 30% 20%, #16564a, #0b1f1a 72%); }
+  .result-row { display: flex; align-items: center; gap: 70px; }
+  .phone { width: 520px; border-radius: 20px; box-shadow: 0 50px 130px -30px rgba(0,0,0,.85); opacity: 0; }
+  .result-txt { max-width: 520px; }
+  .result-txt .rt { font-size: 26px; color: #8fd3bf; opacity: 0; }
+  .result-txt .rh { font-size: 76px; font-weight: 700; color: #f3ecdd; line-height: 1.12; opacity: 0; }
+  .chips { display: flex; gap: 16px; margin-top: 34px; flex-wrap: wrap; }
+  .chip { font-size: 22px; padding: 10px 20px; border-radius: 999px; border: 1.5px solid #8fd3bf; color: #8fd3bf; opacity: 0; }
+
+  /* outro */
+  #outro { background: #0b1f1a; text-align: center; }
+  #outro .mark { opacity: 0; }
+  #outro .cta { font-size: 78px; font-weight: 700; color: #f3ecdd; opacity: 0; margin-top: 30px; }
+  #outro .sub { font-size: 34px; color: #8fd3bf; opacity: 0; margin-top: 12px; }
+  #outro .foot { font-size: 24px; color: rgba(243,236,221,0.55); opacity: 0; margin-top: 40px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <section class="scene" id="intro">
+    <div style="display:flex;flex-direction:column;align-items:center">
+      <div class="mark-wrap" id="introMark"></div>
+      <div class="name" id="introName"></div>
+      <div class="tag" id="introTag"></div>
+    </div>
+  </section>
+
+  <section class="scene" id="problem">
+    <div class="problem-inner">
+      <div class="h" id="ph1"></div>
+      <div class="h" id="ph2"></div>
+      <div class="sub" id="psub"></div>
+      <svg id="pw" width="980" height="200"></svg>
+    </div>
+  </section>
+
+  <section class="scene" id="product">
+    <div class="shot" id="shot"><img id="shotImg" /></div>
+    <div class="cap" id="prodCap"></div>
+  </section>
+
+  <section class="scene" id="steps">
+    <div class="steps-row" id="stepsRow"></div>
+  </section>
+
+  <section class="scene" id="result">
+    <div class="result-row">
+      <img class="phone" id="phoneImg" />
+      <div class="result-txt">
+        <div class="rt" id="rTitle"></div>
+        <div class="rh" id="rHead"></div>
+        <div class="chips" id="rChips"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" id="outro">
+    <div>
+      <div class="mark" id="outroMark"></div>
+      <div class="cta" id="oCta"></div>
+      <div class="sub" id="oSub"></div>
+      <div class="foot" id="oFoot"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---- data injected by the renderer ----
+let COPY = null;
+let IMAGES = {};
+
+// three-bar mark
+function markSVG(size, color, barHeights) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="34" stroke="${color}" stroke-width="6.5" fill="none" opacity="0.45"/>
+    ${barHeights.map((h,i)=>`<rect x="${31+i*15}" y="${50-h/2}" width="8" height="${h}" rx="4" fill="${color}"/>`).join("")}
+  </svg>`;
+}
+
+const $ = (id) => document.getElementById(id);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const smooth = (x) => { x = clamp01(x); return x*x*(3-2*x); };
+// progress of `t` within [a,b]
+const seg = (t, a, b) => smooth((t - a) / (b - a));
+
+function setSceneLayout() {
+  $("introName").textContent = COPY.brand;
+  $("introTag").textContent = COPY.tagline;
+  $("ph1").textContent = COPY.headline[0];
+  $("ph2").textContent = COPY.headline[1];
+  $("psub").textContent = COPY.sub;
+  $("prodCap").textContent = COPY.productCaption;
+  $("shotImg").src = IMAGES.player;
+  $("phoneImg").src = IMAGES.phone;
+  $("rTitle").textContent = COPY.resultTitle;
+  $("rHead").textContent = COPY.resultSub;
+  $("oCta").textContent = COPY.cta;
+  $("oSub").textContent = COPY.ctaSub;
+  $("oFoot").textContent = COPY.ctaFoot;
+
+  // steps
+  const row = $("stepsRow"); row.innerHTML = "";
+  COPY.steps.forEach((s) => {
+    const d = document.createElement("div"); d.className = "step";
+    d.innerHTML = `<div class="circle">${s.n}</div><div class="t">${s.title}</div><div class="b">${s.body}</div>`;
+    row.appendChild(d);
+  });
+  // chips
+  const chips = $("rChips"); chips.innerHTML = "";
+  COPY.privacy.forEach((p) => { const c = document.createElement("div"); c.className = "chip"; c.textContent = p; chips.appendChild(c); });
+  // problem wave
+  const pw = $("pw"); const bars = 60; const W = 980; const H = 200; const gap = 3;
+  const bw = (W - (bars-1)*gap)/bars; let svg = "";
+  for (let i=0;i<bars;i++){ const amp = Math.abs(Math.sin(i*0.6)*Math.cos(i*0.23)); const bh = 6 + amp*(H-12); svg += `<rect x="${i*(bw+gap)}" y="${(H-bh)/2}" width="${bw}" height="${bh}" rx="${bw/2}" fill="#2f8f74"/>`; }
+  pw.innerHTML = svg;
+  pw.style.opacity = "0.55";
+  $("introMark").innerHTML = markSVG(190, "#8fd3bf", [26,42,26]);
+  $("outroMark").innerHTML = markSVG(140, "#8fd3bf", [26,42,26]);
+}
+
+// Render the whole frame for time t (seconds) in [0, total].
+function renderAt(t) {
+  const scenes = [
+    { el: $("intro"), a: 0.0, b: 3.5 },
+    { el: $("problem"), a: 3.5, b: 7.0 },
+    { el: $("product"), a: 7.0, b: 10.5 },
+    { el: $("steps"), a: 10.5, b: 14.0 },
+    { el: $("result"), a: 14.0, b: 17.5 },
+    { el: $("outro"), a: 17.5, b: 21.0 },
+  ];
+  scenes.forEach((s) => { s.el.style.opacity = (t >= s.a && t < s.b) ? 1 : 0; });
+
+  // intro
+  if (t < 3.5) {
+    const lt = t;
+    const m = seg(lt, 0.0, 0.9);
+    $("introMark").style.transform = `scale(${0.7 + 0.3*m})`;
+    $("introMark").style.opacity = m;
+    $("introName").style.opacity = seg(lt, 0.5, 1.4);
+    $("introName").style.transform = `translateY(${(1-seg(lt,0.5,1.4))*20}px)`;
+    $("introTag").style.opacity = seg(lt, 1.0, 1.8);
+  }
+  // problem
+  if (t >= 3.5 && t < 7.0) {
+    const lt = t - 3.5;
+    $("ph1").style.opacity = seg(lt, 0.0, 0.7);
+    $("ph1").style.transform = `translateY(${(1-seg(lt,0,0.7))*24}px)`;
+    $("ph2").style.opacity = seg(lt, 0.35, 1.05);
+    $("ph2").style.transform = `translateY(${(1-seg(lt,0.35,1.05))*24}px)`;
+    $("psub").style.opacity = seg(lt, 1.0, 1.7);
+  }
+  // product
+  if (t >= 7.0 && t < 10.5) {
+    const lt = t - 7.0;
+    const r = seg(lt, 0.0, 0.9);
+    $("shot").style.opacity = r;
+    $("shot").style.transform = `translateY(${(1-r)*60}px) scale(${0.94 + 0.06*r})`;
+    $("prodCap").style.opacity = seg(lt, 0.8, 1.5);
+  }
+  // steps
+  if (t >= 10.5 && t < 14.0) {
+    const lt = t - 10.5;
+    const active = Math.min(2, Math.floor(lt / 1.16));
+    document.querySelectorAll("#stepsRow .step").forEach((el, i) => {
+      el.style.opacity = seg(lt, i*0.25, i*0.25 + 0.7);
+      el.classList.toggle("active", i === active);
+    });
+  }
+  // result
+  if (t >= 14.0 && t < 17.5) {
+    const lt = t - 14.0;
+    const r = seg(lt, 0.0, 0.9);
+    $("phoneImg").style.opacity = r;
+    $("phoneImg").style.transform = `translateY(${(1-r)*50}px)`;
+    $("rTitle").style.opacity = seg(lt, 0.6, 1.2);
+    $("rHead").style.opacity = seg(lt, 0.85, 1.5);
+    document.querySelectorAll("#rChips .chip").forEach((el, i) => { el.style.opacity = seg(lt, 1.3 + i*0.25, 1.9 + i*0.25); });
+  }
+  // outro
+  if (t >= 17.5) {
+    const lt = t - 17.5;
+    $("outroMark").style.opacity = seg(lt, 0.0, 0.8);
+    $("oCta").style.opacity = seg(lt, 0.4, 1.1);
+    $("oSub").style.opacity = seg(lt, 0.8, 1.4);
+    $("oFoot").style.opacity = seg(lt, 1.2, 1.8);
+  }
+}
+
+window.__ready = false;
+window.__setup = (copy, images) => {
+  COPY = copy; IMAGES = images; window.__COPY__ = copy; window.__IMAGES__ = images;
+  setSceneLayout();
+  renderAt(0);
+  window.__ready = true;
+};
+window.__renderAt = (t) => renderAt(t);
+</script>
+</body>
+</html>

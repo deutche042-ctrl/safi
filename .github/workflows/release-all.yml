@@ -1,0 +1,191 @@
+name: Release everything
+
+# Builds and publishes every artefact in one run:
+#   safi-<version>.zip              Chrome / Edge
+#   safi-<version>-firefox.zip      Firefox
+#   safi-android-<version>.apk      Android (signed, sideload)
+#   safi-<version>-source.zip       full source tree
+#   safi-android-<version>-source.zip
+#   safi-videos-<version>.zip       the four promo videos
+#   safi-everything-<version>.zip   all of the above in one file
+#   SHA256SUMS
+#
+# Run it by pushing a v* tag, or by hand from the Actions tab
+# (Actions -> Release everything -> Run workflow).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (defaults to v<manifest version>)"
+        required: false
+        default: ""
+      draft:
+        description: "Create the release as a draft"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build every artefact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SAFI_TEST_DIR: ${{ github.workspace }}/tests/.work
+      SAFI_NO_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: ""
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg zip unzip
+
+      - name: Build the model, the runtime, the content script and the test tools
+        run: ./setup.sh --dev
+
+      - name: Unit tests
+        working-directory: tests
+        run: npm run unit
+
+      - name: Package the extension (Chrome/Edge + Firefox)
+        run: ./scripts/package.sh
+
+      - name: Build the Android APK
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./extension/manifest.json').version")
+          mkdir -p android/app/src/main/assets
+          cp extension/model/spleeter-2stems.onnx android/app/src/main/assets/
+          ( cd android && gradle --no-daemon --console=plain assembleRelease )
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/safi-android-${version}.apk"
+          ls -l "dist/safi-android-${version}.apk"
+
+      - name: Android source archive
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./extension/manifest.json').version")
+          python3 - "android" "dist/safi-android-${version}-source.zip" <<'PY'
+          import os, sys, zipfile
+          root, out = sys.argv[1], sys.argv[2]
+          skip = {"build", ".gradle", ".idea", "__pycache__"}
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for base, dirs, names in os.walk(root):
+                  dirs[:] = sorted(d for d in dirs if d not in skip)
+                  for n in sorted(names):
+                      p = os.path.join(base, n)
+                      if n.endswith((".apk", ".jar", ".onnx")):
+                          continue
+                      info = zipfile.ZipInfo(os.path.join("android", os.path.relpath(p, root)),
+                                             date_time=(1980, 1, 1, 0, 0, 0))
+                      info.external_attr = 0o644 << 16
+                      z.writestr(info, open(p, "rb").read(), compresslevel=9)
+          print(out, os.path.getsize(out))
+          PY
+
+      - name: Source archive, everything bundle and SHA-256
+        run: |
+          set -euo pipefail
+          ./scripts/bundle.sh
+          version=$(node -p "require('./extension/manifest.json').version")
+          ( cd videos && zip -q -X -9 "../dist/safi-videos-${version}.zip" ./*.mp4 )
+          ( cd dist && sha256sum safi-*.zip safi-*.apk > SHA256SUMS && cat SHA256SUMS )
+
+      - name: Keep the artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: safi-release
+          path: |
+            dist/*.zip
+            dist/*.apk
+            dist/SHA256SUMS
+          retention-days: 14
+
+  publish:
+    name: Publish the GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: safi-release
+          path: dist
+
+      - name: Release notes from CHANGELOG
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./extension/manifest.json').version")
+          VERSION="$version" python3 - <<'PY'
+          import os
+          from pathlib import Path
+          version = os.environ["VERSION"]
+          lines = Path("CHANGELOG.md").read_text().splitlines()
+          start = next((i for i, l in enumerate(lines) if l.startswith(f"## [{version}]")), None)
+          end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## [")), len(lines)) if start is not None else len(lines)
+          body = "\n".join(lines[start:end]).rstrip() if start is not None else f"Safi {version}"
+          verify = "\n".join(["", "## Verify", "", "    sha256sum -c SHA256SUMS", ""])
+          Path("dist/release-notes.md").write_text(body + "\n" + verify)
+          PY
+          cat dist/release-notes.md
+
+      - name: Create the release and attach every file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./extension/manifest.json').version")
+          tag="${INPUT_TAG:-}"
+          if [ -z "$tag" ]; then
+            case "$REF_NAME" in
+              v*) tag="$REF_NAME" ;;
+              *) tag="v$version" ;;
+            esac
+          fi
+          draft=""
+          if [ "${INPUT_DRAFT:-false}" = "true" ]; then draft="--draft"; fi
+          echo "Publishing $tag"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.zip dist/*.apk dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
+              --notes-file dist/release-notes.md $draft
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+              --target "$SHA" --title "Safi $version" \
+              --notes-file dist/release-notes.md $draft \
+              dist/*.zip dist/*.apk dist/SHA256SUMS
+          fi

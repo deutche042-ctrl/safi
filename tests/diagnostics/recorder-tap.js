@@ -4,7 +4,7 @@
 
 const BLOCK = 2048; // frames, a whole number of 128-frame render quanta
 
-registerProcessor("musicless-recorder-tap", class extends AudioWorkletProcessor {
+registerProcessor("safi-recorder-tap", class extends AudioWorkletProcessor {
   constructor() {
     super();
     this.block = new Float32Array(BLOCK);

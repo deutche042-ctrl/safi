@@ -11,7 +11,6 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  # Never interrupt a production deploy; newer PR checks may replace older ones.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -20,9 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      MUSICLESS_TEST_DIR: ${{ github.workspace }}/tests/.work
+      SAFI_TEST_DIR: ${{ github.workspace }}/tests/.work
       # The runner's AppArmor profile blocks Chrome's sandbox.
-      MUSICLESS_NO_SANDBOX: '1'
+      SAFI_NO_SANDBOX: '1'
       CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v7
@@ -41,95 +40,24 @@ jobs:
       - name: Unit tests
         working-directory: tests
         run: npm run unit
-      - name: Website pages and browser audio tool (real MP3/M4A exports)
-        run: npm run test:landing
       - name: Build synthetic test media (nothing copyrighted)
         run: |
-          tests/.venv/bin/python tests/build_media.py synthetic "$MUSICLESS_TEST_DIR/media/synth" 240
-          tests/.venv/bin/python tests/build_media.py long "$MUSICLESS_TEST_DIR/media/long" 25
+          tests/.venv/bin/python tests/build_media.py synthetic "$SAFI_TEST_DIR/media/synth" 240
+          tests/.venv/bin/python tests/build_media.py long "$SAFI_TEST_DIR/media/long" 25
       - name: Package
-        # The tests run the Chrome zip, as in the Release workflow.
         run: |
           ./scripts/package.sh
-          ./scripts/package-safari.sh
           version=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
-          unzip -q "dist/musicless-$version.zip" -d "$RUNNER_TEMP/musicless"
+          unzip -q "dist/safi-$version.zip" -d "$RUNNER_TEMP/safi"
       - name: Check native AAC and Opus decoding in Firefox
         working-directory: tests
         run: |
           firefox_bin=$(command -v firefox)
-          FIREFOX="$firefox_bin" MUSICLESS_EXTENSION="$RUNNER_TEMP/musicless" node native-audio.mjs
+          FIREFOX="$firefox_bin" SAFI_EXTENSION="$RUNNER_TEMP/safi" node native-audio.mjs
       - name: Local interface checks of the package
         working-directory: tests
-        run: MUSICLESS_EXTENSION="$RUNNER_TEMP/musicless" node interface.mjs
-
+        run: SAFI_EXTENSION="$RUNNER_TEMP/safi" node interface.mjs
       - name: Browser tests of the package on local Media Source pages
         working-directory: tests
-        run: MUSICLESS_EXTENSION="$RUNNER_TEMP/musicless" MEDIA_SET=synth QUICK=1 node local.mjs
+        run: SAFI_EXTENSION="$RUNNER_TEMP/safi" MEDIA_SET=synth QUICK=1 node local.mjs
       # Evidence stays in the run log: profiles, recordings and media are not uploaded.
-
-  website:
-    name: Static website hosting
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    env:
-      WRANGLER_SEND_METRICS: 'false'
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: npm ci --no-audit --no-fund
-      - run: npm ci --prefix landing --no-audit --no-fund
-      - run: npm --prefix landing test
-      - run: npm --prefix landing run build
-      - run: npm --prefix landing run deploy:check
-      - run: npm --prefix landing run test:hosting
-      - run: npm --prefix landing run check:model
-
-  deploy-website:
-    name: Deploy musicless.ieasybooks.com
-    needs: [test, website]
-    if: >-
-      github.repository == 'ieasybooks/musicless' &&
-      github.ref == 'refs/heads/main' &&
-      (github.actor == 'AliOsm' || github.actor == 'IbraheemTuffaha') &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      WRANGLER_SEND_METRICS: 'false'
-      SHA: ${{ github.sha }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: npm ci --no-audit --no-fund
-      - run: npm ci --prefix landing --no-audit --no-fund
-      - run: npm --prefix landing run build
-      - run: npm --prefix landing run check:model
-      - uses: ieasybooks/vault@1bce5652d3d2461b0c6d590c3358d8c877fe61c8 # v1.1.0
-        with:
-          secrets: MUSICLESS_WEB_DEPLOY_TOKEN=CLOUDFLARE_API_TOKEN
-      - name: Compare with the live commit
-        id: order
-        run: node landing/deploy-order.mjs "$SHA"
-      - name: Deploy the tested commit
-        if: steps.order.outputs.action == 'deploy'
-        run: npm --prefix landing run deploy -- --message "$SHA" --tag "${SHA:0:12}"
-      - name: Verify the deployed files
-        if: steps.order.outputs.action != 'skip'
-        run: npm --prefix landing run check:live -- --retry
