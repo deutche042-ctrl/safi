@@ -231,7 +231,13 @@ export class Button {
     if (this.retired) return;
     const session = this.session;
     const status = session.status;
-    const [state, tip, says] = STATES[status] ?? STATES.off;
+    const [state, baseTip, baseSays] = STATES[status] ?? STATES.off;
+    // A passive failure keeps the site's own sound and shows no dialog; the
+    // button is the only place that says what happened, so it says the reason
+    // rather than the tooltip of a control that would remove the music.
+    const passive = status === "failed" && !!session.failure?.passive;
+    const tip = passive ? session.failure.title : baseTip;
+    const says = passive ? session.failure.message : baseSays;
     if (this.el.dataset.state !== state) this.el.dataset.state = state;
     if (this.el.dataset.safiStatus !== status) this.el.dataset.safiStatus = status;
     // A toggle while it is one (named for what it does, pressed while it does
@@ -566,7 +572,8 @@ export class Button {
     const overlay = this.overlayHost();
     if (this.notice.parentElement !== overlay) overlay.append(this.notice);
     // The player got its box back while a failure waits: show the dialog again.
-    if (this.session.failure && this.recovery.hidden && !this.dismissed) this.openRecovery();
+    // A passive failure shows no dialog at all (failures.js, session.js).
+    if (this.session.failure && !this.session.failure.passive && this.recovery.hidden && !this.dismissed) this.openRecovery();
     else this.positionPanel();
     this.placeTip();
   }
@@ -584,7 +591,7 @@ export class Button {
   float() {
     if (this.retired) return;
     this.leavePlayer();
-    if (this.session.failure && this.recovery.hidden && !this.dismissed) this.openRecovery({ focus: true });
+    if (this.session.failure && !this.session.failure.passive && this.recovery.hidden && !this.dismissed) this.openRecovery({ focus: true });
     else this.positionPanel();
   }
 

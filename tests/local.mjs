@@ -660,6 +660,35 @@ async function failsClosed(name, query, variant, expectReason) {
     }
   });
 }
+// A permanent failure (the sound can never be read here: DRM, an unreadable
+// format, a Media Source Safi cannot reach) is passive by design: the video
+// keeps playing its own sound, no dialog is forced over it, and later videos on
+// the page are left alone. That is what stops a feed like Reels from scrolling
+// itself through one failure after another (docs/MULTI-SITE.md).
+async function failsPassively(name, query, variant, expectReason) {
+  await step(name, async () => {
+    const page = await open(variant, query);
+    try {
+      await play(page);
+      const state = await waitFor(page, (s) => s.status === "failed", { timeout: 20000, label: "failure" });
+      const before = await videoState(page);
+      // It resumes the video's own sound, so the clock keeps moving.
+      let later = before;
+      for (let tries = 0; tries < 40 && (later.paused || later.time - before.time < 0.25); tries++) {
+        await sleep(250);
+        later = await videoState(page);
+      }
+      const after = await frameState(page);
+      report.record(name,
+        state.failure.reason === expectReason && !state.panel && after.status === "failed" &&
+          !later.paused && later.time - before.time >= 0.25 && after.label === state.failure.title,
+        { reason: state.failure.reason, dialog: state.panel, paused: later.paused, advanced_s: later.time - before.time,
+          status: after.status, label: after.label, button_state: after.buttonState });
+    } finally {
+      await page.close();
+    }
+  });
+}
 // A site that plays one whole file (no Media Source) is read by fetching the
 // file itself: the audio it gives the model must match a Media Source's.
 if (h264) await step("plain MP4 file: separated like a Media Source video", async () => {
@@ -687,17 +716,19 @@ if (h264) await step("plain MP4 file: separated like a Media Source video", asyn
     await page.close();
   }
 });
-await failsClosed("copy-protected (ClearKey) audio: fails closed", "", "drm", "protected");
+await failsPassively("copy-protected (ClearKey) audio: keeps the original sound, no dialog", "", "drm", "protected");
 await failsClosed("Media Source hidden in another frame: fails closed", "&realm=frame", BASE, "uncaptured");
-if (workerMedia) await failsClosed("Media Source in a worker (srcObject): fails closed", "&worker=1", BASE, "source");
-else report.skip("Media Source in a worker (srcObject): fails closed", "this browser has no Media Source in workers");
+if (workerMedia) await failsPassively("Media Source in a worker (srcObject): keeps the original sound, no dialog", "&worker=1", BASE, "source");
+else report.skip("Media Source in a worker (srcObject): keeps the original sound, no dialog", "this browser has no Media Source in workers");
 
 // The dialog closed without a choice (Escape, or a click beside it): the
 // video stays held, and each later play attempt brings the choice back, even
 // though the user's intent to play never changed. Meanwhile the button shows
 // the plain note with its dot, not the struck note of removal at work.
 await step("a closed failure dialog comes back on play", async () => {
-  const page = await open(BASE, workerMedia ? "&worker=1" : "&realm=frame");
+  // `uncaptured` is the failure that still fails closed (a held video and a
+  // dialog); permanent failures are passive and show no dialog (failsPassively).
+  const page = await open(BASE, "&realm=frame");
   await play(page);
   await waitFor(page, (s) => s.status === "failed", { timeout: 20000, label: "failure" });
   await sleep(800);
@@ -736,30 +767,6 @@ await step("a closed failure dialog comes back on play", async () => {
 });
 
 // Trying again in place (a slow computer, an error) is covered by the unit tests.
-await step("a failure nothing can help offers only original playback, and a stray key does not start it", async () => {
-  const page = await open("drm");
-  await play(page);
-  await waitFor(page, (s) => s.status === "failed", { timeout: 20000, label: "failure" });
-  await sleep(500);
-  const dialog = await page.evaluate(() => {
-    const panel = document.querySelector(".safi-dialog:not([hidden])");
-    const shown = [...panel.querySelectorAll(".safi-dialog__action")].filter((action) => action.getClientRects().length);
-    return { actions: shown.map((action) => action.dataset.action), main: panel.querySelector(".safi-dialog__action--main")?.dataset.action,
-      dialog_focused: document.activeElement === panel };
-  });
-  const before = await videoState(page);
-  await page.keyboard.press(" "); // meant for the video
-  await page.keyboard.press("Enter");
-  await sleep(1000);
-  const after = await videoState(page);
-  const state = await frameState(page);
-  report.record("a failure nothing can help offers only original playback, and a stray key does not start it",
-    dialog.actions.join() === "original" && dialog.main === "original" && dialog.dialog_focused &&
-      after.paused && Math.abs(after.time - before.time) <= 0.001 && state.status === "failed",
-    { ...dialog, paused_after_keys: after.paused, moved_s: after.time - before.time, status: state.status });
-  await page.close();
-});
-
 await step("Retry reloads the page when only a reload can help (uncaptured)", async () => {
   const page = await open(BASE, "&realm=frame");
   await play(page);

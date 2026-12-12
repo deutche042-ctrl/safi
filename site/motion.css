@@ -169,8 +169,10 @@ body::after {
   50%      { transform: translateY(-14px) rotate(1deg); }
 }
 
-/* ---------- scroll reveals: stagger + directional ---------- */
-.reveal {
+/* ---------- scroll reveals: stagger + directional ----------
+   Only hide things once JS has confirmed it will animate them (app.js adds
+   .js before the observer starts). Without JS the page stays complete. */
+.js .reveal {
   opacity: 0;
   transform: translate3d(0, 26px, 0);
   transition:
@@ -179,7 +181,7 @@ body::after {
     filter var(--dur-3) var(--ease-out);
   filter: blur(6px);
 }
-.reveal.in {
+.js .reveal.in {
   opacity: 1;
   transform: none;
   filter: blur(0);
@@ -187,25 +189,25 @@ body::after {
 /* The sideways entrances only run where there is room for them: on a phone they
    pushed the row 34px past the viewport and gave the page a sideways scrollbar. */
 @media (min-width: 961px) {
-  .reveal[data-from="start"] { transform: translate3d(34px, 0, 0); }
-  .reveal[data-from="end"] { transform: translate3d(-34px, 0, 0); }
-  body.en .reveal[data-from="start"] { transform: translate3d(-34px, 0, 0); }
-  body.en .reveal[data-from="end"] { transform: translate3d(34px, 0, 0); }
+  .js .reveal[data-from="start"] { transform: translate3d(34px, 0, 0); }
+  .js .reveal[data-from="end"] { transform: translate3d(-34px, 0, 0); }
+  body.en .js .reveal[data-from="start"] { transform: translate3d(-34px, 0, 0); }
+  body.en .js .reveal[data-from="end"] { transform: translate3d(34px, 0, 0); }
 }
 
 /* children of a staggered group come in one after another */
-[data-stagger] > * {
+.js [data-stagger] > * {
   opacity: 0;
   transform: translate3d(0, 20px, 0);
   transition: opacity 620ms var(--ease-out), transform 620ms var(--ease-out);
 }
-[data-stagger].in > * { opacity: 1; transform: none; }
-[data-stagger].in > *:nth-child(1) { transition-delay: 40ms; }
-[data-stagger].in > *:nth-child(2) { transition-delay: 110ms; }
-[data-stagger].in > *:nth-child(3) { transition-delay: 180ms; }
-[data-stagger].in > *:nth-child(4) { transition-delay: 250ms; }
-[data-stagger].in > *:nth-child(5) { transition-delay: 320ms; }
-[data-stagger].in > *:nth-child(6) { transition-delay: 390ms; }
+.js [data-stagger].in > * { opacity: 1; transform: none; }
+.js [data-stagger].in > *:nth-child(1) { transition-delay: 40ms; }
+.js [data-stagger].in > *:nth-child(2) { transition-delay: 110ms; }
+.js [data-stagger].in > *:nth-child(3) { transition-delay: 180ms; }
+.js [data-stagger].in > *:nth-child(4) { transition-delay: 250ms; }
+.js [data-stagger].in > *:nth-child(5) { transition-delay: 320ms; }
+.js [data-stagger].in > *:nth-child(6) { transition-delay: 390ms; }
 
 /* the eyebrow gets a sweeping rule */
 .sec-head .eyebrow { position: relative; padding-inline-start: 0; }

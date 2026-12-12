@@ -62,7 +62,7 @@
     q3: "Does it remove music 100%?", a3: "We do not promise that. It separates the voice at a high ratio, but traces can remain in busy passages. The figures above come from real runs.",
     q4: "Does it work on a phone?", a4: "Yes, via the Android app: pick a video and it saves you a clean audio copy. It does not work on live audio from other apps in real time.",
     q5: "Does it work on Facebook/TikTok/Instagram?", a5: "YouTube is what is tested. Facebook's player is now read too: it sends one plain video file, and Safi fetches that file and takes its audio from it (verified on a local test file, not yet on the live site). TikTok, Instagram, X and the rest stay experimental until they are run for real.",
-    q6: "Does it bypass DRM?", a6: "No. Safi detects protected content and shows a message, and does not circumvent protection in any way.",
+    q6: "Does it bypass DRM?", a6: "No. Safi detects protected content and leaves it untouched, so its original sound plays; it does not circumvent protection in any way.",
     foot_credit: "Safi is derived from the Musicless project (MIT) — same spirit, new name and identity.",
     foot_c1: "Product", foot_l1: "Product", foot_l2: "Demo", foot_l3: "Download",
     foot_c2: "Project", foot_l4: "Proof", foot_l5: "FAQ", foot_l6: "Source",

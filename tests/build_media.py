@@ -34,22 +34,25 @@ VIDEO = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-vf", "scale=-
 NS = {"d": "urn:mpeg:dash:schema:mpd:2011"}
 
 
-def run(*args):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
+def run(*args, cwd=None):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True, cwd=cwd)
 
 
 def dash(variant, audio_codec, video_codec=VIDEO):
     folder = out / variant
     folder.mkdir(parents=True, exist_ok=True)
     maps = ["-map", "0:v:0", "-map", "0:a:0", *video_codec] if video_codec else ["-map", "0:a:0"]
-    run("-i", str(src), *limit, *maps, *audio_codec,
+    # Run inside the variant folder: ffmpeg writes the segment files relative to
+    # the process working directory, which is not always the manifest's folder
+    # (on Windows it is the cwd).
+    run("-i", str(src.resolve()), *limit, *maps, *audio_codec,
         "-f", "dash", "-seg_duration", "4", "-use_template", "1", "-use_timeline", "1",
         "-init_seg_name", "init-$RepresentationID$.$ext$",
         "-media_seg_name", "seg-$RepresentationID$-$Number%05d$.$ext$",
-        "-dash_segment_type", "auto", str(folder / "manifest.mpd"))
+        "-dash_segment_type", "auto", "manifest.mpd", cwd=folder)
     mpd = ET.parse(folder / "manifest.mpd").getroot()
     duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                                     str(src)], capture_output=True, text=True).stdout)
+                                     str(src.resolve())], capture_output=True, text=True).stdout)
     if limit:
         duration = min(duration, float(limit[1]))
     tracks = []

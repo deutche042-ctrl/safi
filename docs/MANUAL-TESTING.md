@@ -55,9 +55,11 @@ if it blocks you, that is a real finding — note your `about:support` version.
 
 ## 4. Failure handling (the important part)
 
-- [ ] On a video whose audio you cannot capture, Safi should **fail closed**:
-      you hear the original audio, and a message explains why. It must never
-      leave you with silence and no explanation.
+- [ ] On a video whose audio Safi cannot read at all (DRM, an unreadable
+      format), it should **leave the video alone**: the original sound keeps
+      playing, no dialog is forced over it, and Safi's button shows the error
+      dot with the reason in its tooltip. It must never leave you with silence
+      and no explanation.
 - [ ] Try a video you know is DRM-protected (e.g. a paid movie). Safi should
       detect it and say it will not touch it — **not** attempt to process it.
 - [ ] Change playback speed to 1.5× and 0.5× → the audio should stay at the

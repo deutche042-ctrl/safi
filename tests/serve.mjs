@@ -13,7 +13,9 @@ const types = {
 
 export function serve(dir, listenPort = 8811) {
   const server = createServer((req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
+    // On Windows, normalize() turns "/media/..." into "\media\..."; keep the
+    // URL's slashes so the /media/ prefix and site paths still match.
+    const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replaceAll("\\", "/");
     const file = path.startsWith("/media/") ? join(dir, path.slice(7)) : join(siteDir, path.slice(1));
     let size;
     try {
