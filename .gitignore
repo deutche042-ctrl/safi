@@ -55,7 +55,8 @@ android/app/src/main/assets/spleeter-2stems.onnx
 .shots/
 .mockups/
 
-# Promo videos are small enough to ship with the site
+# Promo videos and the demo audio clip are small enough to ship with the site
 tests/.work/
 !videos/*.mp4
 !site/videos/*.mp4
+!site/audio/*.mp3

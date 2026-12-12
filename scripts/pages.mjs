@@ -71,6 +71,29 @@ await writeFile(
   ""
 );
 
+// Everything the page loads must really be there. .gitignore used to drop
+// site/audio/*.mp3, and the published demo player was silently dead; this check
+// is what catches that class of mistake before it ships.
+const missing = [];
+for (const name of ["index.html", "app.js", "motion.js", "styles.css", "motion.css"]) {
+  const file = path.join(out, name);
+  if (!existsSync(file)) continue;
+  const text = await readFile(file, "utf8");
+  const refs = [
+    ...text.matchAll(/(?:src|href)="(?!https?:|data:|#|mailto:)([^"]+)"/g),
+    ...text.matchAll(/["']((?:assets|audio|videos)\/[^"']+)["']/g),
+  ].map((m) => m[1]);
+  for (const ref of new Set(refs)) {
+    if (ref.startsWith(base) || ref.includes("${")) continue;
+    if (!existsSync(path.join(out, ref))) missing.push(`${name} -> ${ref}`);
+  }
+}
+if (missing.length) {
+  console.error("pages: missing files the page asks for:");
+  for (const m of missing) console.error("  " + m);
+  process.exit(1);
+}
+
 const kept = existsSync(downloads) ? (await readdir(downloads)).length : 0;
 console.log(`pages: wrote ${path.relative(root, out)} (version ${version})`);
 console.log(`pages: release base ${base}`);
