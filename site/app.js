@@ -85,6 +85,9 @@
     document.documentElement.lang = en ? "en" : "ar";
     document.documentElement.dir = en ? "ltr" : "rtl";
     document.body.classList.toggle("en", en);
+    var label = en ? "التبديل إلى العربية" : "Switch to English";
+    var b = document.getElementById("langBtn");
+    if (b) { b.setAttribute("aria-label", label); b.setAttribute("lang", en ? "ar" : "en"); }
     document.getElementById("langBtn").textContent = en ? "AR" : "EN";
     var pv = document.getElementById("promoVid");
     if (pv) { var src = en ? "videos/safi-promo-en.mp4" : "videos/safi-promo-ar.mp4"; var so = pv.querySelector("source"); if (so && so.getAttribute("src") !== src) { so.setAttribute("src", src); pv.load(); } }
@@ -100,7 +103,8 @@
     });
   }
 
-  document.getElementById("langBtn").addEventListener("click", function () { applyLang(!isEn); });
+  var langBtn = document.getElementById("langBtn");
+  langBtn.addEventListener("click", function () { applyLang(!isEn); });
   if (/[?&]lang=en/.test(location.search) || location.hash === "#en") applyLang(true);
 
   /* ---------- sticky header ---------- */
@@ -123,8 +127,10 @@
   }
 
   /* ---------- count-up ---------- */
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function countUp(el) {
     var target = parseFloat(el.getAttribute("data-count"));
+    if (reduceMotion) { el.textContent = target.toFixed(parseInt(el.getAttribute("data-dec") || "0", 10)); return; }
     var dec = parseInt(el.getAttribute("data-dec") || "0", 10);
     var start = null, dur = 1400;
     function step(ts) {
@@ -170,20 +176,57 @@
   var tabVoc = document.getElementById("tabVoc");
 
   function fmt(t) { if (!isFinite(t)) t = 0; var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + (s < 10 ? "0" : "") + s; }
-  function setPlaying(p) { icPlay.style.display = p ? "none" : ""; icPause.style.display = p ? "" : "none"; }
-  function paintWave(frac) { var upto = Math.round(frac * BARS); for (var i = 0; i < BARS; i++) barEls[i].classList.toggle("on", i < upto); }
-
-  function selectTab(name) {
-    var wasPlaying = !audio.paused;
-    var t = audio.currentTime;
-    audio.src = sources[name];
-    audio.currentTime = t;
-    tabMix.classList.toggle("active", name === "mix");
-    tabVoc.classList.toggle("active", name === "voc");
-    if (wasPlaying) audio.play();
+  function setPlaying(p) {
+    icPlay.style.display = p ? "none" : "";
+    icPause.style.display = p ? "" : "none";
+    playBtn.setAttribute("aria-pressed", p ? "true" : "false");
+    playBtn.setAttribute("aria-label", (p ? "إيقاف" : "تشغيل"));
+    playBtn.classList.toggle("playing", p);
+  }
+  function paintWave(frac) {
+    var upto = Math.round(frac * BARS);
+    for (var i = 0; i < BARS; i++) barEls[i].classList.toggle("on", i < upto);
+    var pct = Math.round(Math.max(0, Math.min(1, frac)) * 100);
+    if (wave) {
+      wave.setAttribute("aria-valuenow", String(pct));
+      wave.setAttribute("aria-valuetext", fmt(frac * (audio.duration || 0)));
+    }
   }
 
-  playBtn.addEventListener("click", function () { if (audio.paused) audio.play(); else audio.pause(); });
+  var pendingSeek = null;
+  function selectTab(name) {
+    var wasPlaying = !audio.paused;
+    var t = audio.currentTime || 0;
+    pendingSeek = t;
+    audio.src = sources[name];
+    try { audio.currentTime = t; } catch (err) { /* metadata is not ready yet; the seek is retried below */ }
+    var isMix = name === "mix";
+    tabMix.classList.toggle("active", isMix);
+    tabVoc.classList.toggle("active", !isMix);
+    tabMix.setAttribute("aria-selected", isMix ? "true" : "false");
+    tabVoc.setAttribute("aria-selected", isMix ? "false" : "true");
+    if (wasPlaying) {
+      var playing = audio.play();
+      if (playing && playing.catch) playing.catch(function () { setPlaying(false); });
+    }
+  }
+  audio.addEventListener("loadedmetadata", function () {
+    if (pendingSeek == null) return;
+    var t = pendingSeek;
+    pendingSeek = null;
+    if (t > 0 && t < (audio.duration || 0)) {
+      try { audio.currentTime = t; } catch (err) { /* ignore: keep the default start */ }
+    }
+  });
+
+  playBtn.addEventListener("click", function () {
+    if (audio.paused) {
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { setPlaying(false); });
+    } else {
+      audio.pause();
+    }
+  });
   tabMix.addEventListener("click", function () { selectTab("mix"); });
   tabVoc.addEventListener("click", function () { selectTab("voc"); });
   audio.addEventListener("play", function () { setPlaying(true); });
@@ -198,12 +241,26 @@
   audio.addEventListener("canplay", syncDur);
   if (audio.readyState >= 1) syncDur();
   audio.addEventListener("ended", function () { setPlaying(false); paintWave(0); });
+  function seekTo(frac) {
+    if (!audio.duration || !isFinite(audio.duration)) return;
+    frac = Math.max(0, Math.min(1, frac));
+    audio.currentTime = frac * audio.duration;
+    paintWave(frac);
+  }
   wave.addEventListener("click", function (e) {
     if (!audio.duration) return;
     var r = wave.getBoundingClientRect();
     var frac = (e.clientX - r.left) / r.width;
     if (document.documentElement.dir === "rtl") frac = 1 - frac;
-    audio.currentTime = Math.max(0, Math.min(1, frac)) * audio.duration;
-    paintWave(Math.max(0, Math.min(1, frac)));
+    seekTo(frac);
+  });
+  wave.addEventListener("keydown", function (e) {
+    var step = e.shiftKey ? 0.1 : 0.02;
+    var now = audio.duration ? audio.currentTime / audio.duration : 0;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); seekTo(now + step); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); seekTo(now - step); }
+    else if (e.key === "Home") { e.preventDefault(); seekTo(0); }
+    else if (e.key === "End") { e.preventDefault(); seekTo(1); }
+    else if (e.key === " " || e.key === "Enter") { e.preventDefault(); playBtn.click(); }
   });
 })();

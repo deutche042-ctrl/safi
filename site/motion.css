@@ -1,0 +1,394 @@
+/* ==========================================================================
+   Safi — motion & finish layer
+   Loaded after styles.css. Adds the animated aurora, grain, scroll progress,
+   spotlight cards, marquee strip, staged reveals and button shine.
+   Every effect is opt-out with prefers-reduced-motion, and nothing here is
+   needed for the page to work: without JavaScript it still reads fine.
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-1: 220ms;
+  --dur-2: 460ms;
+  --dur-3: 900ms;
+  --spot: rgba(143, 211, 191, 0.16);
+  --spot-pos-x: 50%;
+  --spot-pos-y: 0%;
+}
+
+/* ---------- typographic polish ---------- */
+h1, h2, h3 { text-wrap: balance; }
+p, .lead, .sec-head p { text-wrap: pretty; }
+h1 { font-kerning: normal; }
+
+/* ---------- scroll progress ---------- */
+#progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 2px;
+  z-index: 200;
+  background: linear-gradient(90deg, var(--mint), #cdeee3, var(--mint-deep));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+body.en #progress { transform-origin: 0 50%; }
+html[dir="rtl"] #progress { transform-origin: 100% 50%; }
+
+/* ---------- grain ---------- */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- animated aurora in the hero ---------- */
+.hero::after {
+  animation: aurora-drift 22s var(--ease) infinite alternate;
+  will-change: transform;
+}
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.aurora span {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.5;
+  will-change: transform;
+}
+.aurora span:nth-child(1) {
+  width: 46vh; height: 46vh;
+  background: radial-gradient(circle, rgba(143, 211, 191, 0.55), transparent 68%);
+  inset-block-start: -12vh; inset-inline-end: -8vh;
+  animation: aurora-a 26s var(--ease) infinite alternate;
+}
+.aurora span:nth-child(2) {
+  width: 38vh; height: 38vh;
+  background: radial-gradient(circle, rgba(53, 148, 120, 0.5), transparent 70%);
+  inset-block-end: -14vh; inset-inline-start: 6vw;
+  animation: aurora-b 32s var(--ease) infinite alternate;
+}
+.aurora span:nth-child(3) {
+  width: 26vh; height: 26vh;
+  background: radial-gradient(circle, rgba(205, 238, 227, 0.34), transparent 70%);
+  inset-block-start: 45%; inset-inline-end: 30%;
+  animation: aurora-c 21s var(--ease) infinite alternate;
+}
+@keyframes aurora-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-6vw, 5vh, 0) scale(1.18); }
+}
+@keyframes aurora-b {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to   { transform: translate3d(7vw, -6vh, 0) scale(0.9); }
+}
+@keyframes aurora-c {
+  from { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.32; }
+  to   { transform: translate3d(-4vw, -3vh, 0) scale(1.2); opacity: 0.55; }
+}
+@keyframes aurora-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-40px, 30px, 0) scale(1.06); }
+}
+
+/* hairs of light falling through the hero */
+.hero .beams {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+}
+.hero .beams i {
+  position: absolute;
+  inset-block-start: -30%;
+  width: 1px;
+  height: 130%;
+  background: linear-gradient(to bottom, transparent, rgba(205, 238, 227, 0.42), transparent);
+  animation: beam-sweep 9s linear infinite;
+  opacity: 0;
+}
+.hero .beams i:nth-child(1) { inset-inline-start: 22%; animation-delay: 0s; }
+.hero .beams i:nth-child(2) { inset-inline-start: 48%; animation-delay: 3.2s; }
+.hero .beams i:nth-child(3) { inset-inline-start: 76%; animation-delay: 6.1s; }
+@keyframes beam-sweep {
+  0%   { opacity: 0; transform: translateY(-14%); }
+  18%  { opacity: 1; }
+  70%  { opacity: 0.5; }
+  100% { opacity: 0; transform: translateY(14%); }
+}
+
+/* ---------- staged hero entrance ---------- */
+.hero .eyebrow, .hero h1, .hero p.lead, .hero-cta, .hero-note {
+  animation: rise-in var(--dur-3) var(--ease-out) both;
+}
+.hero .eyebrow { animation-delay: 60ms; }
+.hero h1 { animation-delay: 150ms; }
+.hero p.lead { animation-delay: 260ms; }
+.hero-cta { animation-delay: 370ms; }
+.hero-note { animation-delay: 470ms; }
+.hero-art { animation: rise-in var(--dur-3) var(--ease-out) 320ms both; }
+@keyframes rise-in {
+  from { opacity: 0; transform: translate3d(0, 22px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ---------- hero art: tilt + float ---------- */
+.hero-art .shot {
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.hero-art .float { animation: bob 7s ease-in-out infinite; }
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50%      { transform: translateY(-14px) rotate(1deg); }
+}
+
+/* ---------- scroll reveals: stagger + directional ---------- */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition:
+    opacity var(--dur-3) var(--ease-out),
+    transform var(--dur-3) var(--ease-out),
+    filter var(--dur-3) var(--ease-out);
+  filter: blur(6px);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+.reveal[data-from="start"] { transform: translate3d(34px, 0, 0); }
+.reveal[data-from="end"] { transform: translate3d(-34px, 0, 0); }
+body.en .reveal[data-from="start"] { transform: translate3d(-34px, 0, 0); }
+body.en .reveal[data-from="end"] { transform: translate3d(34px, 0, 0); }
+
+/* children of a staggered group come in one after another */
+[data-stagger] > * {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition: opacity 620ms var(--ease-out), transform 620ms var(--ease-out);
+}
+[data-stagger].in > * { opacity: 1; transform: none; }
+[data-stagger].in > *:nth-child(1) { transition-delay: 40ms; }
+[data-stagger].in > *:nth-child(2) { transition-delay: 110ms; }
+[data-stagger].in > *:nth-child(3) { transition-delay: 180ms; }
+[data-stagger].in > *:nth-child(4) { transition-delay: 250ms; }
+[data-stagger].in > *:nth-child(5) { transition-delay: 320ms; }
+[data-stagger].in > *:nth-child(6) { transition-delay: 390ms; }
+
+/* the eyebrow gets a sweeping rule */
+.sec-head .eyebrow { position: relative; padding-inline-start: 0; }
+.sec-head .eyebrow::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -8px;
+  inset-inline-start: 0;
+  height: 2px;
+  width: 40px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  transition: transform 800ms var(--ease-out) 200ms;
+}
+html[dir="ltr"] .sec-head .eyebrow::after { transform-origin: 0 50%; }
+.sec-head.in .eyebrow::after { transform: scaleX(1); }
+
+/* ---------- spotlight surfaces ---------- */
+.dl, .feature, .step-card, .proof-card, .demo-card, .video-card, .donate {
+  position: relative;
+  isolation: isolate;
+}
+.dl::before, .feature::before, .step-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+  background: radial-gradient(240px circle at var(--spot-pos-x) var(--spot-pos-y), var(--spot), transparent 62%);
+  pointer-events: none;
+}
+.dl:hover::before, .feature:hover::before, .step-card:hover::before { opacity: 1; }
+
+/* fine hairline that lights up on hover */
+.dl, .feature {
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+.dl::after, .feature::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(140deg, rgba(143, 211, 191, 0.55), transparent 45%, rgba(143, 211, 191, 0.25));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+  pointer-events: none;
+}
+.dl:hover::after, .feature:hover::after { opacity: 1; }
+
+.dl { transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
+.dl:hover { transform: translateY(-4px); }
+.feature, .step-card { transition: transform var(--dur-2) var(--ease-out); }
+.feature:hover, .step-card:hover { transform: translateY(-3px); }
+.step-card:hover .num { transform: scale(1.06) rotate(-4deg); }
+.num { transition: transform var(--dur-2) var(--ease-spring); }
+
+/* ---------- button shine ---------- */
+.btn, .nav-cta, .dl .arrow {
+  position: relative;
+  overflow: hidden;
+}
+.btn::after {
+  content: "";
+  position: absolute;
+  inset-block: -40%;
+  inset-inline-start: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: skewX(-18deg) translateX(-120%);
+  transition: transform 700ms var(--ease-out);
+  pointer-events: none;
+}
+.btn:hover::after { transform: skewX(-18deg) translateX(420%); }
+.btn:focus-visible, .lang-btn:focus-visible, .nav-cta:focus-visible,
+.dl:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--mint-deep);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+.btn:active { transform: translateY(0) scale(0.985); }
+
+/* ---------- the trust strip becomes a marquee ---------- */
+.strip { overflow: hidden; }
+.strip-inner {
+  display: flex;
+  gap: 46px;
+  width: max-content;
+  will-change: transform;
+}
+/* the script duplicates the items, then this moves exactly one copy */
+.strip-inner[data-copy="2"] { animation: marquee 34s linear infinite; }
+.strip-inner[data-copy="2"] > span:nth-child(n + 7) { opacity: 0.85; }
+.strip-inner > span { flex: none; position: relative; }
+.strip-inner > span::after {
+  content: "·";
+  position: absolute;
+  inset-inline-end: -26px;
+  opacity: 0.45;
+}
+.strip:hover .strip-inner { animation-play-state: paused; }
+@keyframes marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+/* ---------- nav: hide on the way down ---------- */
+header.site {
+  transform: translateY(0);
+  transition: transform var(--dur-2) var(--ease-out),
+              background var(--dur-1), backdrop-filter var(--dur-1), border-color var(--dur-1);
+}
+header.site.hidden { transform: translateY(-102%); }
+header.site.scrolled {
+  box-shadow: 0 10px 30px -26px rgba(11, 31, 26, 0.55);
+}
+
+/* active link follows the section you are reading */
+.nav-links a.is-active { position: relative; }
+.nav-links a.is-active::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -6px;
+  inset-inline: 0;
+  height: 1.5px;
+  background: currentColor;
+  border-radius: 2px;
+  animation: rule-in 380ms var(--ease-out);
+}
+@keyframes rule-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- media: fade the poster in, never pop ---------- */
+.promo-video, .shot img, .media img {
+  transition: transform var(--dur-2) var(--ease-out), filter var(--dur-2);
+}
+.media img:hover { transform: scale(1.015); }
+.video-card { transition: box-shadow var(--dur-2), transform var(--dur-2) var(--ease-out); }
+.video-card:hover { transform: translateY(-3px); }
+
+/* ---------- demo player: pulsing play + moving wave ---------- */
+.play-btn { transition: transform var(--dur-1) var(--ease-spring), background var(--dur-1); }
+.play-btn:hover { transform: scale(1.06); }
+.play-btn.playing { animation: pulse-ring 2.4s ease-out infinite; }
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(143, 211, 191, 0.5); }
+  70%  { box-shadow: 0 0 0 16px rgba(143, 211, 191, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(143, 211, 191, 0); }
+}
+.ab-toggle button { transition: color var(--dur-1), background var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.ab-toggle button:hover { transform: translateY(-1px); }
+
+/* ---------- download cards: arrow slides the right way ---------- */
+.dl .arrow { transition: transform var(--dur-2) var(--ease-out), color var(--dur-1); }
+.dl:hover .arrow { transform: translateX(-6px); }
+body.en .dl:hover .arrow { transform: translateX(6px); }
+
+/* ---------- FAQ: quiet open/close motion ---------- */
+details summary { transition: color var(--dur-1); }
+details[open] summary { color: var(--mint-deep); }
+details > p { animation: rise-in 420ms var(--ease-out) both; }
+
+/* ---------- view transitions for the language switch ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 380ms;
+    animation-timing-function: var(--ease-out);
+  }
+}
+
+/* ---------- respect the user ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal, [data-stagger] > * { opacity: 1 !important; transform: none !important; filter: none !important; }
+  .aurora, .hero .beams, body::after { display: none; }
+  .strip-inner { animation: none; }
+}
+
+/* ---------- small screens ---------- */
+@media (max-width: 640px) {
+  .aurora span { filter: blur(52px); }
+  .hero .beams { display: none; }
+  body::after { opacity: 0.02; }
+}

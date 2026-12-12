@@ -12,8 +12,10 @@
 <meta property="og:image" content="assets/social-ar.png" />
 <meta property="og:type" content="website" />
 <link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="motion.css" />
 </head>
 <body>
+<div id="progress" aria-hidden="true"></div>
 <header class="site" id="header">
   <div class="wrap nav">
     <a class="brand" href="#top" aria-label="Safi">
@@ -30,7 +32,7 @@
       <a href="#demo" class="hide-sm" data-i18n="nav_demo">تجربة</a>
       <a href="#proof" class="hide-sm" data-i18n="nav_proof">الإثبات</a>
       <a href="#faq" class="hide-sm" data-i18n="nav_faq">الأسئلة</a>
-      <button class="lang-btn" id="langBtn" type="button">EN</button>
+      <button class="lang-btn" id="langBtn" type="button" aria-label="التبديل إلى الإنجليزية" lang="en">EN</button>
       <a class="nav-cta" href="#download" data-i18n="nav_cta">حمّل الآن</a>
     </nav>
   </div>
@@ -38,6 +40,8 @@
 
 <!-- HERO -->
 <section class="hero" id="top">
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="beams" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="wrap">
     <div class="hero-grid">
       <div>
@@ -55,8 +59,8 @@
         </div>
       </div>
       <div class="hero-art">
-        <div class="shot"><img src="assets/product-player.png" alt="Safi inside a video player" /></div>
-        <img class="float" src="assets/product-phone.png" alt="Safi Android app" />
+        <div class="shot"><img src="assets/product-player.png" alt="زر صافي داخل مشغّل فيديو" width="1280" height="720" decoding="async" fetchpriority="high" /></div>
+        <img class="float" src="assets/product-phone.png" alt="تطبيق صافي على أندرويد" width="900" height="900" decoding="async" />
       </div>
     </div>
   </div>
@@ -83,8 +87,8 @@
       <p data-i18n="sc_sub">زر واحد على الفيديو. اضغطه فتُزال الموسيقى، ويُشغَّل الغناء وحده — على الحاسوب والهاتف.</p>
     </div>
 
-    <div class="split reveal">
-      <div class="media"><img src="assets/product-player.png" alt="Safi button in the player" /></div>
+    <div class="split reveal" data-from="start">
+      <div class="media"><img src="assets/product-player.png" alt="زر صافي بجانب أدوات المشغّل" width="1280" height="720" loading="lazy" decoding="async" /></div>
       <div class="txt">
         <span class="eyebrow" data-i18n="sc1_eyebrow">على المتصفح</span>
         <h3 data-i18n="sc1_h">زر صافي في مشغّل الفيديو</h3>
@@ -93,8 +97,8 @@
       </div>
     </div>
 
-    <div class="split rev reveal">
-      <div class="media phone-media"><img src="assets/product-phone.png" alt="Safi Android app" /></div>
+    <div class="split rev reveal" data-from="end">
+      <div class="media phone-media"><img src="assets/product-phone.png" alt="تطبيق صافي على أندرويد" width="900" height="900" loading="lazy" decoding="async" /></div>
       <div class="txt">
         <span class="eyebrow" data-i18n="sc2_eyebrow">على الهاتف</span>
         <h3 data-i18n="sc2_h">تطبيق أندرويد مستقل</h3>
@@ -115,18 +119,19 @@
     </div>
     <div class="demo-card reveal">
       <div class="demo-head">
-        <div class="ab-toggle" role="tablist">
-          <button id="tabMix" class="active" type="button" data-i18n="demo_orig">الأصلي</button>
-          <button id="tabVoc" type="button" data-i18n="demo_after">بعد صافي</button>
+        <div class="ab-toggle" role="tablist" aria-label="مقارنة الصوت">
+          <button id="tabMix" class="active" type="button" role="tab" aria-selected="true" aria-controls="wave" data-i18n="demo_orig">الأصلي</button>
+          <button id="tabVoc" type="button" role="tab" aria-selected="false" aria-controls="wave" data-i18n="demo_after">بعد صافي</button>
         </div>
         <div class="time"><span id="curTime">0:00</span> / <span id="durTime">0:12</span></div>
       </div>
       <div class="transport">
-        <button class="play-btn" id="playBtn" type="button" aria-label="play">
+        <button class="play-btn" id="playBtn" type="button" aria-label="تشغيل" aria-pressed="false">
           <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
           <svg id="icPause" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
         </button>
-        <div class="track"><div class="wave" id="wave" aria-hidden="true"></div></div>
+        <div class="track"><div class="wave" id="wave" role="slider" tabindex="0"
+          aria-label="موضع التشغيل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00"></div></div>
       </div>
       <div class="demo-caption" data-i18n="demo_caption">مقطع تجريبي مركّب (ألحان + غناء) مولَّد داخل المشروع، ثم فُصل بالنموذج الفعلي. النتيجة تُظهر الغناء وحده.</div>
     </div>
@@ -157,7 +162,7 @@
       <h2 data-i18n="how_title">ثلاث خطوات، كلها على جهازك</h2>
       <p data-i18n="how_sub">لا يُرفع أي ملف لأي سيرفر. المعالجة كلها تحدث في متصفحك أو هاتفك.</p>
     </div>
-    <div class="grid3">
+    <div class="grid3" data-stagger>
       <div class="step-card reveal"><div class="num">1</div><h3 data-i18n="how1_t">التقاط صوت الفيديو</h3><p data-i18n="how1_p">يقرأ صافي مسار الصوت من مشغّل الفيديو ويحوّله إلى إشارة رقمية يفهمها النموذج.</p></div>
       <div class="step-card reveal"><div class="num">2</div><h3 data-i18n="how2_t">فصل الغناء عن الموسيقى</h3><p data-i18n="how2_p">يشغّل نموذج Spleeter مفتوح المصدر على معالج جهازك، فيعزل الغناء ويحذف الباقي.</p></div>
       <div class="step-card reveal"><div class="num">3</div><h3 data-i18n="how3_t">تشغيل الصوت النقي</h3><p data-i18n="how3_p">يُشغَّل الغناء فورًا على نفس المشغّل، أو يُحفظ كملف صوتي في نسخة الأندرويد.</p></div>
@@ -173,7 +178,7 @@
       <h2 data-i18n="feat_title">مبني ليصدُق معك</h2>
       <p data-i18n="feat_sub">لا يطلب مالًا، لا يخفي شيئًا، ولا يجمع عنك أي بيانات.</p>
     </div>
-    <div class="feature-grid">
+    <div class="feature-grid" data-stagger>
       <div class="feature reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg></div><div><h3 data-i18n="f1_t">خصوصية كاملة</h3><p data-i18n="f1_p">لا سيرفر ولا تتبّع. الملفات تُعالج على جهازك ولا تُرسل لأي مكان.</p></div></div>
       <div class="feature reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><div><h3 data-i18n="f2_t">مجاني بلا حدود</h3><p data-i18n="f2_p">لا اشتراك ولا نسخة مدفوعة. الكود مفتوح المصدر بالكامل.</p></div></div>
       <div class="feature reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg></div><div><h3 data-i18n="f3_t">يعمل دون إنترنت</h3><p data-i18n="f3_p">النموذج مضمّن داخل الحزمة، فلا يحتاج اتصالًا بعد التثبيت.</p></div></div>
@@ -193,7 +198,7 @@
       <p data-i18n="proof_sub">لا نَدّعي «إزالة 100%». هذه أحدث النتائج المُقاسة على هذا المشروع.</p>
     </div>
     <div class="proof-card reveal">
-      <div class="metrics">
+      <div class="metrics" data-stagger>
         <div class="metric"><div class="v" data-count="0.06" data-dec="2">0.06</div><div class="lbl" data-i18n="m1">زمن المعالجة / زمن الصوت (RTF)</div></div>
         <div class="metric"><div class="v">+11 dB</div><div class="lbl" data-i18n="m2">نسبة الغناء المُحتفظ به (SNR)</div></div>
         <div class="metric"><div class="v" data-count="0.96" data-dec="2">0.96</div><div class="lbl" data-i18n="m3">ارتباط الناتج بالغناء الأصلي</div></div>
@@ -221,7 +226,7 @@
       <h2 data-i18n="dl_title">حمّل صافي</h2>
       <p data-i18n="dl_sub">كل الملفات موقّعة ومُتحقَّق منها بـ SHA-256. اختر ما يناسبك.</p>
     </div>
-    <div class="dl-grid">
+    <div class="dl-grid" data-stagger>
       <a class="dl reveal" href="downloads/safi-0.1.0.zip" download>
         <span class="os" data-i18n="dl_chrome_os">كروم / إيدج / أوبيرا</span>
         <span class="name" data-i18n="dl_ext">إضافة صافي للمتصفح</span>
@@ -320,5 +325,6 @@
 </footer>
 
 <script src="app.js"></script>
+<script src="motion.js" defer></script>
 </body>
 </html>

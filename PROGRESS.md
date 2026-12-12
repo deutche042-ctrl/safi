@@ -47,6 +47,46 @@ bundle is ~289 MiB / 50 files.
 
 ---
 
+## Website motion layer (new)
+
+`site/motion.css` and `site/motion.js` sit on top of the existing design (both
+additive; the page still reads with JavaScript off):
+
+- animated aurora + light beams in the hero, film grain, reading-progress bar
+- staggered section reveals, pointer spotlight on cards, 3D tilt on the hero art,
+  magnetic buttons, marquee trust strip, header that hides on scroll down
+- language switch runs as a View Transition; the marquee copies are rebuilt when
+  the language changes so the two halves never drift apart
+- everything is disabled under `prefers-reduced-motion`
+
+Verified: `node --check` on both files, `csstree-validator` on the CSS, an HTML
+tag-balance check, and a jsdom smoke run of `app.js` + `motion.js` (zero runtime
+errors; 64 wave bars, strip copies in sync after a language switch, ARIA state
+tracks play/tab changes). Not verified: pixels in a real browser — no Chrome
+binary in this sandbox.
+
+Fixed while doing it (`site/app.js`): the A/B switch dropped the playback
+position (a seek before metadata loads was ignored by some browsers), `play()`
+rejections were unhandled, the play button and the A/B tabs had no ARIA state,
+the seek bar was mouse-only, the count-up ignored reduced motion, and the demo
+images had no intrinsic size (layout shift).
+
+## Publishing (new)
+
+- `.github/workflows/release-all.yml` builds the Chrome and Firefox zips, the
+  signed APK, both source archives, the videos, the everything bundle and
+  `SHA256SUMS`, then attaches them to one GitHub Release.
+- `.github/workflows/pages.yml` publishes `site/` to GitHub Pages.
+  `scripts/pages.mjs` points every download link at the matching Release asset,
+  because the binaries are not in the repository.
+- `.gitignore` now excludes build outputs (the working tree went from 1.4 GB of
+  would-be commits to 7 MB).
+
+Open: the repository push needs a token with `contents: write` (and `workflows:
+write` for `.github/workflows`).
+
+---
+
 ## NOT VERIFIED / KNOWN LIMITS
 
 - **No Firefox run.** The Firefox zip builds and its manifest is validated by a

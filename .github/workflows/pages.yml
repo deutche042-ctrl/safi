@@ -1,0 +1,76 @@
+name: Website
+
+# Publishes site/ to GitHub Pages. The big files (APK, extension zips, the
+# everything bundle) are not part of the site: scripts/pages.mjs points every
+# download link at the matching GitHub Release asset instead.
+#
+# One-time setup: Settings -> Pages -> Build and deployment -> Source:
+# "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "scripts/pages.mjs"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Assemble the publishable copy
+        run: REPO="$GITHUB_REPOSITORY" node scripts/pages.mjs _site
+
+      - name: Fail on broken local references
+        run: |
+          set -euo pipefail
+          node - <<'JS'
+          const fs = require("fs"), path = require("path");
+          const out = "_site";
+          const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
+          const refs = [...html.matchAll(/(?:href|src)="([^"#:]+)"/g)].map(m => m[1])
+            .filter(r => !r.startsWith("http") && !r.startsWith("data:"));
+          let bad = 0;
+          for (const r of new Set(refs)) {
+            if (!fs.existsSync(path.join(out, r))) { console.log("missing:", r); bad++; }
+          }
+          if (bad) process.exit(1);
+          console.log("all " + new Set(refs).size + " local references resolve");
+          JS
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
