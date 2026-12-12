@@ -17,7 +17,14 @@
   --spot-pos-y: 0%;
 }
 
+/* ---------- images keep their box, the CSS keeps the ratio ---------- */
+/* width/height attributes tell the browser the aspect ratio up front (no layout
+   shift). Without this, a CSS width would leave the attribute's height in place
+   and squash the picture. */
+img[width], img[height] { height: auto; }
+
 /* ---------- typographic polish ---------- */
+html { overflow-x: hidden; }
 h1, h2, h3 { text-wrap: balance; }
 p, .lead, .sec-head p { text-wrap: pretty; }
 h1 { font-kerning: normal; }
@@ -112,14 +119,16 @@ body::after {
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
+  /* keep the streaks behind the artwork side, off the headline */
   mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+  opacity: 0.55;
 }
 .hero .beams i {
   position: absolute;
   inset-block-start: -30%;
   width: 1px;
   height: 130%;
-  background: linear-gradient(to bottom, transparent, rgba(205, 238, 227, 0.42), transparent);
+  background: linear-gradient(to bottom, transparent, rgba(205, 238, 227, 0.16), transparent);
   animation: beam-sweep 9s linear infinite;
   opacity: 0;
 }
@@ -128,8 +137,8 @@ body::after {
 .hero .beams i:nth-child(3) { inset-inline-start: 76%; animation-delay: 6.1s; }
 @keyframes beam-sweep {
   0%   { opacity: 0; transform: translateY(-14%); }
-  18%  { opacity: 1; }
-  70%  { opacity: 0.5; }
+  18%  { opacity: 0.7; }
+  70%  { opacity: 0.3; }
   100% { opacity: 0; transform: translateY(14%); }
 }
 
@@ -175,10 +184,14 @@ body::after {
   transform: none;
   filter: blur(0);
 }
-.reveal[data-from="start"] { transform: translate3d(34px, 0, 0); }
-.reveal[data-from="end"] { transform: translate3d(-34px, 0, 0); }
-body.en .reveal[data-from="start"] { transform: translate3d(-34px, 0, 0); }
-body.en .reveal[data-from="end"] { transform: translate3d(34px, 0, 0); }
+/* The sideways entrances only run where there is room for them: on a phone they
+   pushed the row 34px past the viewport and gave the page a sideways scrollbar. */
+@media (min-width: 961px) {
+  .reveal[data-from="start"] { transform: translate3d(34px, 0, 0); }
+  .reveal[data-from="end"] { transform: translate3d(-34px, 0, 0); }
+  body.en .reveal[data-from="start"] { transform: translate3d(-34px, 0, 0); }
+  body.en .reveal[data-from="end"] { transform: translate3d(34px, 0, 0); }
+}
 
 /* children of a staggered group come in one after another */
 [data-stagger] > * {
@@ -287,8 +300,12 @@ html[dir="ltr"] .sec-head .eyebrow::after { transform-origin: 0 50%; }
 .strip { overflow: hidden; }
 .strip-inner {
   display: flex;
+  flex-wrap: nowrap;
   gap: 46px;
+  /* .wrap caps the width at 1200px, which made the copied items wrap onto a
+     second row. The marquee must be one line, as wide as its content. */
   width: max-content;
+  max-width: none;
   will-change: transform;
 }
 /* the script duplicates the items, then this moves exactly one copy */

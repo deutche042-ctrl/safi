@@ -12,6 +12,8 @@
   var raf = window.requestAnimationFrame.bind(window);
 
   /* ---------- 1. reading progress ---------- */
+  var revealables = [];
+
   var progress = document.getElementById("progress");
   function paintProgress() {
     var h = document.documentElement;
@@ -60,6 +62,7 @@
     raf(function () {
       paintProgress();
       paintHeader();
+      if (revealables.length) sweepReveals();
       ticking = false;
     });
   }
@@ -69,7 +72,7 @@
   paintHeader();
 
   /* ---------- 3. reveals ---------- */
-  var revealables = [].slice.call(
+  revealables = [].slice.call(
     document.querySelectorAll(".reveal, [data-stagger], .sec-head")
   );
   if (reduce || !("IntersectionObserver" in window)) {
@@ -87,6 +90,21 @@
     );
     revealables.forEach(function (el) { io.observe(el); });
   }
+
+  /* Safety net: anything that has reached the viewport but was skipped by a fast
+     scroll (or a missed observer callback) is revealed anyway. Content must never
+     stay invisible. */
+  function sweepReveals() {
+    if (reduce) return;
+    for (var i = revealables.length - 1; i >= 0; i--) {
+      var el = revealables[i];
+      if (el.classList.contains("in")) { revealables.splice(i, 1); continue; }
+      var box = el.getBoundingClientRect();
+      if (box.height > 0 && box.top < window.innerHeight * 0.94) el.classList.add("in");
+    }
+  }
+  sweepReveals();
+  window.addEventListener("load", sweepReveals);
 
   /* ---------- 5. pointer spotlight on cards ---------- */
   if (finePointer && !reduce) {
