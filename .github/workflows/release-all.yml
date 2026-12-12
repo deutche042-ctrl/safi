@@ -72,7 +72,12 @@ jobs:
         run: npm run unit
 
       - name: Package the extension (Chrome/Edge + Firefox)
-        run: ./scripts/package.sh
+        run: |
+          set -euo pipefail
+          ./scripts/package.sh
+          # Firefox installs and updates from an .xpi: the same zip with that name.
+          version=$(node -p "require('./extension/manifest.json').version")
+          cp "dist/safi-${version}-firefox.zip" "dist/safi-${version}-firefox.xpi"
 
       - name: Build the Android APK
         run: |
